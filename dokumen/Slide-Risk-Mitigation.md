@@ -60,3 +60,42 @@ ekonomi SIMDATA hanya mencakup sekitar 20 dari 68 kelurahan), 56 titik
 fasilitas yang label kelurahannya bertentangan dengan koordinatnya, dashboard
 admin sepanjang 800 baris di luar WBS, dan deployment yang tertahan karena
 repositori berada di akun pihak lain.
+
+## Teks pengganti untuk slide "Risk Management" yang sudah ada
+
+Susunan slide tidak diubah. Empat baris itu memang empat skor tertinggi.
+Yang diganti hanya isi selnya.
+
+### Tabel
+
+| Risk ID | Risiko Prioritas | P × I / Level | Strategi & Aksi Utama |
+|---|---|---|---|
+| R01 | Akumulasi durasi work package melampaui baseline 27 Nov 2026 sehingga demo tertunda atau fitur dikurangi | 4 × 5 = 20 / High | Mitigate: bekukan daftar fitur wajib dan selesaikan lebih dulu; pantau sisa pekerjaan tiap 2 hari. (Terjadi: demo berjalan dengan fitur wajib) |
+| R02 | Indikator pengganti tidak lengkap atau tidak terverifikasi untuk 68 kelurahan (WP 1.3.4 gagal) | 4 × 4 = 16 / High | Mitigate: uji keterisian tiap indikator sebelum formula dikunci; catat dasar penggantian. (Terjadi: 3 CSV berisi data identik, data ekonomi hanya ±20 dari 68 kelurahan) |
+| R14 | Pekerjaan tambahan di luar WBS (dashboard admin) menyita kapasitas tim | 4 × 4 = 16 / High | Avoid: bandingkan PRD dengan WBS; keluarkan fitur tanpa work package dari lingkup rilis. (Terjadi: 797 baris di 6 halaman, dibatalkan) |
+| R11 | Aplikasi belum terbit ke publik saat demo (WP 1.4.2 gagal) | 3 × 5 = 15 / High | Mitigate: arsitektur statis tanpa basis data agar deployment tidak punya ketergantungan. (Terjadi karena akses repo pihak lain; kontingensi dijalankan, repo pindah ke organisasi tim dan aplikasi terbit) |
+
+### Tiga kotak bawah
+
+**Risk owner.** Muhammad Karel P. S. (PM, R01 dan R14), Muhamad Zaidan (GIS, R02),
+Radithya Dhiyaurrahman (BE, R11).
+
+**Trigger penting.** Fitur wajib belum selesai pada H-3 demo (R01); ditemukan
+indikator kosong pada satu kelurahan atau lebih saat uji keterisian (R02); akses
+repositori belum diperoleh pada H-1 (R11).
+
+**Kontingensi.** Demo dijalankan dengan fitur wajib dari build lokal (R01);
+indikator bermasalah dikeluarkan dan dimensi dihitung ulang (R02); repositori
+dipindahkan ke organisasi GitHub tim untuk terbit ke Vercel (R11, sudah
+dijalankan).
+
+### Yang berubah dari versi lama
+
+1. Dua tanggal "16 Nov 2026" pada R01 dan R14 diganti 27 Nov 2026 mengikuti
+   jadwal final MS Project.
+2. R14 lama menyebut "dashboard admin & asisten AI" dikeluarkan dari lingkup.
+   Asisten Tanya Bogor akhirnya dibangun dan terbit, jadi yang dibatalkan hanya
+   dashboard admin.
+3. R11 lama berbunyi seolah masih menggantung. Kontingensinya sudah dijalankan:
+   repositori berada di organisasi tim dan aplikasi sudah dapat diakses.
+4. R02 diberi bukti angka supaya tidak terdengar sebagai perkiraan.
