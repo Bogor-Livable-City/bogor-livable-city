@@ -1,8 +1,11 @@
 # Perubahan task pada A1_Kelompok 3_Liveable City.mpp
 
 Daftar suntingan supaya daftar task cocok dengan pekerjaan yang benar-benar
-dikerjakan. Rentang tanggal 24 Agustus sampai 13 November 2026, kalender, dan
-daftar sumber daya tidak berubah.
+dikerjakan. Kalender dan daftar sumber daya tidak berubah.
+
+Pada berkas final, Penyusunan Laporan Akhir dipindah ke ujung Sprint 5 (23
+sampai 27 November), bukan lagi berjalan paralel di September, sehingga proyek
+berakhir 27 November 2026.
 
 Sebagian besar baris cukup diganti namanya, bukan dihapus lalu dibuat ulang.
 Mengganti nama membuat tautan antartask (predecessor) dan penugasan sumber
@@ -109,7 +112,7 @@ Total tetap. Tidak ada durasi yang berubah.
 | baru | tambah | **Perbaikan cacat kritis sebelum demonstrasi**, 1 hari, BE Programmer dan FE Programmer, sisipkan setelah ID 35 |
 | 36 | nama | jadi **Deployment aplikasi ke Vercel**, 1 hari tetap |
 | baru | tambah | **Final Product Demonstration**, milestone 0 hari, Project Manager, sisipkan setelah deployment |
-| 37 | tetap | Penyusunan Laporan Akhir, 7 hari, tetap berjalan paralel tanpa predecessor |
+| 37 | jadwal | Penyusunan Laporan Akhir, dipindah ke 23–27 November setelah Sprint Review demo |
 | 38 | tetap | Sprint Review |
 
 Dua task baru itu pekerjaan nyata: dua cacat kritis ditemukan dan diperbaiki
