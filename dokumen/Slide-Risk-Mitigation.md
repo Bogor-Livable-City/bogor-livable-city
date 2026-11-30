@@ -80,7 +80,11 @@ pipeline-nya memang dapat dijalankan ulang dengan berkas batas yang baru.
 
 ## Kalau ditanya kenapa bukan risiko berskor lebih tinggi
 
-Register memuat 16 risiko dengan 5 berlevel High. Dua yang tidak masuk slide
-ini adalah R04 soal keempat basemap yang berasal dari satu penyedia, dan R06
-soal kepemilikan akun hosting setelah semester berakhir. Keduanya siap dipakai
-sebagai jawaban tambahan saat tanya jawab.
+Register memuat 15 risiko terbuka dengan 4 berlevel High. Dua yang tidak masuk
+slide ini adalah R04 soal keempat basemap yang berasal dari satu penyedia, dan
+R06 soal kepemilikan akun hosting setelah semester berakhir. Keduanya siap
+dipakai sebagai jawaban tambahan saat tanya jawab.
+
+Kalau ditanya kenapa penomoran mulai dari R02, jawabannya R01 sudah ditutup
+pada 30 November 2026 ketika direktori `app/admin` dihapus dari repositori.
+Halaman admin itu sebelumnya terbit tanpa autentikasi.
