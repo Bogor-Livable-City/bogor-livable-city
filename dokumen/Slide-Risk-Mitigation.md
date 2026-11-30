@@ -26,16 +26,29 @@ Salin per sel. Susunan kolomnya sama seperti slide yang sudah ada.
 (GIS Developer, R05), Vezajiva Arieesta M. (System Analyst, R11), Radithya
 Dhiyaurrahman (Back End Programmer, R03).
 
-**Pemicu.** Tile dibalas galat atau gambar pemberitahuan oleh penyedia (R04);
-BPS menerbitkan Kecamatan Dalam Angka periode baru (R05); muncul usulan mengisi
-monografi dari sumber yang tidak dapat disebutkan namanya (R11); permintaan ke
-Gemini dibalas galat kuota atau galat model tidak dikenal (R03).
+**Pemicu**
 
-**Kontingensi.** Alihkan ke penyedia tile cadangan yang tidak memerlukan kunci
-(R04); pasang pemberitahuan di halaman metodologi bahwa data berhenti pada
-periode yang tertulis (R05); tampilkan angka indikator yang memang dimiliki
-tanpa paragraf naratif (R11); demo asisten memakai pertanyaan seputar kelurahan
-dan fasilitas yang dijawab jalur lokal tanpa API (R03).
+    R04  Tile dibalas galat atau gambar pemberitahuan
+    R05  BPS menerbitkan data periode baru
+    R11  Monografi hendak diisi tanpa sumber resmi
+    R03  Permintaan Gemini dibalas galat kuota
+
+**Kontingensi**
+
+    R04  Pindah ke penyedia tile cadangan
+    R05  Tandai periode data di halaman metodologi
+    R11  Tampilkan angka indikator saja, tanpa narasi
+    R03  Demo pakai pertanyaan yang dijawab jalur lokal
+
+Kalau masih kepanjangan, pakai versi satu baris berikut.
+
+    Pemicu       Tile gagal dimuat · data periode baru terbit ·
+                 monografi tanpa sumber · kuota Gemini habis
+    Kontingensi  Ganti penyedia tile · tandai periode data ·
+                 tampilkan angka saja · demo lewat jalur lokal
+
+Kotak Risk owner juga bisa diringkas jadi peran saja bila ruangnya kurang:
+Front End (R04), GIS Developer (R05), System Analyst (R11), Back End (R03).
 
 ## Mengapa empat ini
 
