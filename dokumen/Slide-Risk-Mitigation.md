@@ -1,101 +1,76 @@
-# Bahan slide Risk Mitigation
+# Bahan slide Risk Management
 
-Isi di bawah sudah disesuaikan dengan keadaan proyek per jadwal final 27 November
-2026. Register Praktikum 11 (9 November) dipakai sebagai dasar, lalu dikoreksi
-dengan temuan Praktikum 12 dan bukti di repositori.
+Isi di bawah diambil dari `Risk-Register-Revisi-Kelompok3.docx`, yaitu risiko
+yang masih terbuka pada aplikasi yang sudah terbit dan pada pekerjaan yang
+masih direncanakan. Risiko yang sudah selesai ditangani selama Sprint 1 sampai
+Sprint 5 tidak dipakai di slide, karena tidak ada lagi yang bisa dikelola
+darinya.
 
-## Slide 1 — Ringkasan respons risiko
+## Tabel untuk slide
 
-Dari 15 risiko yang terdaftar:
+Empat baris ini adalah seluruh risiko berlevel High.
+
+| Risk ID | Risiko yang masih terbuka | P × I / Level | Strategi & aksi utama |
+|---|---|---|---|
+| R01 | Halaman admin dan lima turunannya terbit tanpa autentikasi. Form masuknya hanya memanggil router.push, kolom sandi terisi password123, dan tidak ada middleware | 4 × 4 = 16 / High | Avoid: hapus direktori `app/admin` dari repositori. Bila ingin disimpan sebagai bukti pekerjaan, pindahkan ke cabang yang tidak ikut terbit |
+| R05 | Data hanya satu periode dan belum ada penanggung jawab pembaruannya setelah mata kuliah selesai | 4 × 4 = 16 / High | Mitigate: cantumkan tahun data di tiap halaman berskor, dan tulis prosedur pembaruan di `gis/README.md` sampai bisa dijalankan orang luar tim |
+| R06 | Kepemilikan akun Vercel dan organisasi GitHub belum disepakati untuk sesudah semester berakhir | 4 × 4 = 16 / High | Mitigate: jadikan minimal dua anggota sebagai pemilik organisasi GitHub sekaligus pemilik proyek Vercel |
+| R11 | Monografi 68 kelurahan berisiko diisi tanpa sumber resmi karena profil kelurahan tidak tersedia daring | 3 × 5 = 15 / High | Avoid: jangan terbitkan monografi sebelum teksnya berasal dari sumber yang dapat ditunjuk, misalnya Kecamatan Dalam Angka terbitan BPS |
+
+## Tiga kotak bawah
+
+**Risk owner.** Radithya Dhiyaurrahman (Back End, R01), Muhamad Zaidan (GIS,
+R05), Muhammad Karel P. S. (Project Manager, R06), Vezajiva Arieesta M. (System
+Analyst, R11).
+
+**Pemicu.** Alamat `/admin` masih dibalas 200 oleh aplikasi yang terbit (R01);
+BPS menerbitkan Kecamatan Dalam Angka periode baru (R05); satu-satunya pemilik
+akun tidak dapat dihubungi lebih dari dua pekan (R06); muncul usulan mengisi
+monografi dari sumber yang tidak dapat disebutkan namanya (R11).
+
+**Kontingensi.** Pasang middleware yang membalas 404 untuk seluruh awalan
+`/admin` sampai direktorinya dihapus (R01); pasang pemberitahuan di halaman
+metodologi bahwa data berhenti pada periode yang tertulis (R05); anggota lain
+yang berstatus pemilik menghubungkan ulang repositori ke proyek Vercel miliknya
+(R06); tampilkan angka indikator yang memang dimiliki tanpa paragraf naratif
+(R11).
+
+## Slide ringkasan
 
 | Strategi | Jumlah | Dipakai ketika |
 |---|---|---|
-| Mitigate | 10 | Penyebabnya tidak bisa dihapus, tetapi dampaknya bisa ditekan |
-| Avoid | 3 | Pemicunya bisa dihilangkan lewat keputusan arsitektur atau lingkup |
-| Accept | 2 | Dampaknya terbatas dan biaya menanganinya melebihi manfaatnya |
+| Mitigate | 11 | Penyebabnya tidak bisa dihapus, tetapi dampaknya bisa ditekan |
+| Accept | 3 | Dampaknya terbatas dan biaya menanganinya melebihi manfaatnya |
+| Avoid | 2 | Pemicunya bisa dihilangkan lewat keputusan lingkup atau arsitektur |
 
-Sebaran level: 6 High, 8 Medium, 1 Low.
+16 risiko terbuka: 4 High, 10 Medium, 2 Low.
 
-## Slide 2 — Enam risiko teratas dan penanganannya
+## Dua belas risiko lainnya
 
-| Risiko | Skor | Respons | Tindakan yang dijalankan |
+Dipakai kalau slide-nya muat lebih banyak, atau sebagai cadangan jawaban saat
+tanya jawab.
+
+| ID | Risiko | Skor | Strategi |
 |---|---|---|---|
-| Penyelesaian MVP melampaui baseline | 20 · High | Mitigate | Daftar fitur wajib dibekukan (peta, indeks, peringkat, perbandingan, profil) dan dikerjakan lebih dulu; sisanya masuk backlog |
-| Indikator pengganti tidak lengkap untuk 68 kelurahan | 16 · High | Mitigate | Keterisian tiap indikator diuji sebelum formula dikunci; dasar penggantian dicatat di `gis/metodologi-skor.md` |
-| Pekerjaan di luar WBS menyita kapasitas | 16 · High | Avoid | Dashboard admin dikeluarkan dari lingkup rilis, sehingga pemicunya hilang, bukan sekadar berkurang |
-| Cacat kritis lolos sampai demo | 16 · High | Mitigate | Verifikasi lewat pemeriksaan terprogram, bukan pengamatan visual; dua cacat geometri dan z-index ditemukan dan diperbaiki sebelum rilis |
-| Aplikasi belum dapat diakses publik saat demo | 15 · High | Mitigate | Arsitektur ditetapkan tanpa basis data saat berjalan sehingga deployment tidak punya ketergantungan; jalur cadangan berupa fork repositori disiapkan |
-| Kredensial atau endpoint tulis terekspos | 12 · Medium | Avoid | Aplikasi publik tidak terhubung ke basis data dan tidak memegang variabel rahasia; modul admin dibatalkan |
+| R02 | Rute `/api/tanya` terbuka tanpa pembatas laju, sehingga kuota Gemini tim bisa dipakai pihak luar | 12 · Medium | Mitigate |
+| R03 | Kuota gratis Gemini habis tepat saat presentasi | 9 · Medium | Mitigate |
+| R04 | Esri mengubah ketentuan basemap gratisnya seperti yang sudah dilakukan CARTO | 12 · Medium | Mitigate |
+| R07 | Next.js 16.4.3 terkena advisory keamanan dan belum dinaikkan versinya | 12 · Medium | Mitigate |
+| R08 | Tidak ada tes otomatis, hanya skrip lint | 12 · Medium | Mitigate |
+| R09 | Ambang 500 ms pada NFR-3 belum pernah diukur | 12 · Medium | Mitigate |
+| R10 | Bobot dan arah indikator ditetapkan tim tanpa validasi luar | 12 · Medium | Mitigate |
+| R12 | 11 titik fasilitas di tepi batas dapat berpindah kelurahan | 6 · Low | Accept |
+| R13 | Rute `/sensitivitas` dan berkas tak terpakai masih ikut terbit | 6 · Low | Mitigate |
+| R14 | PRD menyatakan aplikasi tanpa variabel rahasia, padahal GEMINI_API_KEY ada | 12 · Medium | Mitigate |
+| R15 | Batas atau nama kelurahan berubah karena keputusan pemerintah | 8 · Medium | Accept |
+| R16 | Paket Hobby Vercel melampaui batas atau dinilai di luar ketentuan | 8 · Medium | Accept |
 
-## Slide 3 — Satu risiko yang dinilai terlalu rendah
+## Urutan penanganan
 
-Risiko penyedia basemap mencabut layanan gratisnya dinilai 2 × 2 = 4 (Low),
-dan justru itu yang terjadi. CARTO menutup basemap gratisnya dan membalas
-seluruh permintaan tile dengan gambar "API key required" berukuran 2.049 byte.
-
-Respons: Avoid. Seluruh basemap dipindahkan ke Esri ArcGIS, yang tidak
-memerlukan kunci dan sudah dipakai proyek ini untuk mode satelit.
-
-Pelajarannya: probabilitas rendah pada pihak ketiga di luar kendali tim tidak
-berarti aman, karena keputusan pencabutan layanan tidak mengikuti pola
-kegagalan teknis yang biasa diperkirakan.
-
-## Koreksi atas register Praktikum 11
-
-Bagian ini tidak perlu masuk slide, hanya catatan supaya angka di slide tidak
-bertentangan dengan dokumen lain.
-
-| Butir lama | Masalahnya | Yang benar |
-|---|---|---|
-| Batas akhir 16 November 2026 (R07, R08, refleksi) | Jadwal final sudah berubah | Proyek berakhir 27 November 2026; Sprint 5 berjalan 13 sampai 27 November |
-| R06 lisensi Mapbox dan geocoding berbayar Rp1.500.000 | Layanan itu tidak pernah dipakai | Seluruh basemap memakai Esri ArcGIS tanpa kunci; pos anggaran tidak terpakai. Ketergantungan API pihak ketiga yang nyata adalah Gemini pada halaman Tanya Bogor, dan itu belum terdaftar |
-| R10 rate limit OSM/CartoDB saat demo | Terlalu ringan | CARTO mencabut basemap gratisnya sama sekali, bukan sekadar membatasi kuota |
-| R11 indeks spasial PostGIS membuat kueri endpoint lambat | Tidak berlaku | Aplikasi tidak menyentuh PostGIS saat berjalan; seluruh layer disajikan sebagai GeoJSON statis dari `public/data/` |
-| R03 GeoJSON "berukuran megabyte besar" | Berlebihan | `kelurahan.geojson` 254 KB; berkas terbesar `jalan.geojson` 796 KB |
-| 3 High, 9 Medium, 0 Low | Tidak ada risiko yang dinilai rendah sama sekali | Penilaian ulang menghasilkan 6 High, 7 Medium, 1 Low, dan yang Low itulah yang terjadi |
-
-Empat risiko yang benar-benar terjadi tetapi tidak ada di register lama:
-indikator yang datanya tidak dapat dipakai (tiga CSV berisi data identik, data
-ekonomi SIMDATA hanya mencakup sekitar 20 dari 68 kelurahan), 56 titik
-fasilitas yang label kelurahannya bertentangan dengan koordinatnya, dashboard
-admin sepanjang 800 baris di luar WBS, dan deployment yang tertahan karena
-repositori berada di akun pihak lain.
-
-## Teks pengganti untuk slide "Risk Management" yang sudah ada
-
-Susunan slide tidak diubah. Empat baris itu memang empat skor tertinggi.
-Yang diganti hanya isi selnya.
-
-### Tabel
-
-| Risk ID | Risiko Prioritas | P × I / Level | Strategi & Aksi Utama |
-|---|---|---|---|
-| R01 | Akumulasi durasi work package melampaui baseline 27 Nov 2026 sehingga demo tertunda atau fitur dikurangi | 4 × 5 = 20 / High | Mitigate: bekukan daftar fitur wajib dan selesaikan lebih dulu; pantau sisa pekerjaan tiap 2 hari. (Terjadi: demo berjalan dengan fitur wajib) |
-| R02 | Indikator pengganti tidak lengkap atau tidak terverifikasi untuk 68 kelurahan (WP 1.3.4 gagal) | 4 × 4 = 16 / High | Mitigate: uji keterisian tiap indikator sebelum formula dikunci; catat dasar penggantian. (Terjadi: 3 CSV berisi data identik, data ekonomi hanya ±20 dari 68 kelurahan) |
-| R14 | Pekerjaan tambahan di luar WBS (dashboard admin) menyita kapasitas tim | 4 × 4 = 16 / High | Avoid: bandingkan PRD dengan WBS; keluarkan fitur tanpa work package dari lingkup rilis. (Terjadi: 797 baris di 6 halaman, dibatalkan) |
-| R11 | Aplikasi belum terbit ke publik saat demo (WP 1.4.2 gagal) | 3 × 5 = 15 / High | Mitigate: arsitektur statis tanpa basis data agar deployment tidak punya ketergantungan. (Terjadi karena akses repo pihak lain; kontingensi dijalankan, repo pindah ke organisasi tim dan aplikasi terbit) |
-
-### Tiga kotak bawah
-
-**Risk owner.** Muhammad Karel P. S. (PM, R01 dan R14), Muhamad Zaidan (GIS, R02),
-Radithya Dhiyaurrahman (BE, R11).
-
-**Trigger penting.** Fitur wajib belum selesai pada H-3 demo (R01); ditemukan
-indikator kosong pada satu kelurahan atau lebih saat uji keterisian (R02); akses
-repositori belum diperoleh pada H-1 (R11).
-
-**Kontingensi.** Demo dijalankan dengan fitur wajib dari build lokal (R01);
-indikator bermasalah dikeluarkan dan dimensi dihitung ulang (R02); repositori
-dipindahkan ke organisasi GitHub tim untuk terbit ke Vercel (R11, sudah
-dijalankan).
-
-### Yang berubah dari versi lama
-
-1. Dua tanggal "16 Nov 2026" pada R01 dan R14 diganti 27 Nov 2026 mengikuti
-   jadwal final MS Project.
-2. R14 lama menyebut "dashboard admin & asisten AI" dikeluarkan dari lingkup.
-   Asisten Tanya Bogor akhirnya dibangun dan terbit, jadi yang dibatalkan hanya
-   dashboard admin.
-3. R11 lama berbunyi seolah masih menggantung. Kontingensinya sudah dijalankan:
-   repositori berada di organisasi tim dan aplikasi sudah dapat diakses.
-4. R02 diberi bukti angka supaya tidak terdengar sebagai perkiraan.
+R01 didahulukan karena satu-satunya risiko yang sudah terbuka sekarang dan
+dapat ditutup dalam hitungan menit. R02 menyusul karena menyangkut kunci
+berbayar milik tim dan perbaikannya hanya menambah beberapa baris pada satu
+route handler. R06 perlu selesai sebelum semester berakhir, karena setelah itu
+akan lebih sulit mengumpulkan anggota untuk menambah pemilik akun. R05 dan R11
+dikerjakan sebelum aplikasi dipromosikan lebih luas, karena keduanya menyangkut
+kebenaran yang ditampilkan ke publik.
