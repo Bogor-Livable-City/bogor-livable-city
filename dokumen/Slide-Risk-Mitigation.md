@@ -1,7 +1,7 @@
 # Bahan slide Risk Management
 
-Empat risiko dari `Risk-Register-Revisi-Kelompok3.docx`: R05, R11, R03, dan
-R15. Diurutkan dari skor tertinggi.
+Empat risiko dari `Risk-Register-Revisi-Kelompok3.docx`: R04, R05, R11, dan
+R03. Diurutkan dari skor tertinggi.
 
 ## Judul dan subjudul
 
@@ -15,47 +15,53 @@ Salin per sel. Susunan kolomnya sama seperti slide yang sudah ada.
 
 | Risk ID | Risiko Prioritas | P × I / Level | Strategi & Aksi Utama |
 |---|---|---|---|
+| R04 | Keempat lapisan basemap berasal dari satu penyedia, Esri. Tidak ada cadangan di konfigurasi, sehingga perubahan ketentuan mematikan semua pilihan peta sekaligus | 4 × 4 = 16 / High | Mitigate: tambahkan sekurangnya satu penyedia tile dari pihak lain ke konfigurasi basemap, dan periksa tampilan peta sebelum tiap presentasi |
 | R05 | Data hanya satu periode dan belum ada penanggung jawab pembaruannya setelah mata kuliah selesai | 4 × 4 = 16 / High | Mitigate: cantumkan tahun data di tiap halaman berskor, tulis prosedur pembaruan di `gis/README.md` sampai bisa dijalankan orang luar tim |
 | R11 | Monografi 68 kelurahan berisiko diisi tanpa sumber resmi karena profil kelurahan tidak tersedia daring | 3 × 5 = 15 / High | Avoid: tunda penerbitan monografi sampai ada sumber yang dapat ditunjuk, misalnya Kecamatan Dalam Angka terbitan BPS |
 | R03 | Kuota gratis Gemini habis atau model ditarik tepat saat presentasi, sehingga halaman asisten berhenti menjawab | 3 × 3 = 9 / Medium | Mitigate: pertahankan jalur jawaban lokal yang membaca data proyek tanpa memanggil API, dan uji halaman asisten pagi hari presentasi |
-| R15 | Pemerintah mengubah batas, memekarkan, atau menamai ulang kelurahan di Kota Bogor | 2 × 4 = 8 / Medium | Accept: periksa terbitan batas wilayah BPS setiap kali data diperbarui |
 
 ## Tiga kotak bawah
 
-**Risk owner.** Muhamad Zaidan (GIS Developer, R05 dan R15), Vezajiva Arieesta
-M. (System Analyst, R11), Radithya Dhiyaurrahman (Back End Programmer, R03).
+**Risk owner.** Nur Izza Yarismen (Front End Programmer, R04), Muhamad Zaidan
+(GIS Developer, R05), Vezajiva Arieesta M. (System Analyst, R11), Radithya
+Dhiyaurrahman (Back End Programmer, R03).
 
-**Pemicu.** BPS menerbitkan Kecamatan Dalam Angka periode baru (R05); muncul
-usulan mengisi monografi dari sumber yang tidak dapat disebutkan namanya (R11);
-permintaan ke Gemini dibalas galat kuota atau galat model tidak dikenal (R03);
-terbit keputusan perubahan wilayah administratif Kota Bogor (R15).
+**Pemicu.** Tile dibalas galat atau gambar pemberitahuan oleh penyedia (R04);
+BPS menerbitkan Kecamatan Dalam Angka periode baru (R05); muncul usulan mengisi
+monografi dari sumber yang tidak dapat disebutkan namanya (R11); permintaan ke
+Gemini dibalas galat kuota atau galat model tidak dikenal (R03).
 
-**Kontingensi.** Pemberitahuan di halaman metodologi bahwa data berhenti pada
+**Kontingensi.** Alihkan ke penyedia tile cadangan yang tidak memerlukan kunci
+(R04); pasang pemberitahuan di halaman metodologi bahwa data berhenti pada
 periode yang tertulis (R05); tampilkan angka indikator yang memang dimiliki
 tanpa paragraf naratif (R11); demo asisten memakai pertanyaan seputar kelurahan
-dan fasilitas yang dijawab jalur lokal tanpa API (R03); jalankan ulang pipeline
-dengan berkas batas terbaru (R15).
+dan fasilitas yang dijawab jalur lokal tanpa API (R03).
 
 ## Mengapa empat ini
 
-Penyebab keempatnya berada di luar kendali tim. Ketentuan paket gratis
-ditetapkan Google, jadwal terbit data ditetapkan BPS, profil resmi kelurahan
-memang tidak tersedia daring, dan perubahan wilayah administratif adalah
-keputusan pemerintah. Tidak satu pun bisa diselesaikan dengan menulis kode yang
-lebih baik, sehingga yang tersisa adalah memilih respons yang tepat.
+Penyebab keempatnya berada di luar kendali tim. Ketentuan layanan tile
+ditetapkan Esri, ketentuan paket gratis ditetapkan Google, jadwal terbit data
+ditetapkan BPS, dan profil resmi kelurahan memang tidak tersedia daring. Tidak
+satu pun bisa diselesaikan dengan menulis kode yang lebih baik, sehingga yang
+tersisa adalah memilih respons yang tepat untuk tiap penyebab.
 
-Karena itu ketiga strategi respons muncul sekaligus di satu slide. R05 dan R03
-memakai Mitigate karena penyebabnya tidak bisa dihapus tetapi dampaknya bisa
-ditekan. R11 memakai Avoid karena pemicunya bisa dihilangkan dengan tidak
-menerbitkan monografi sampai sumbernya ada. R15 memakai Accept karena
-kemungkinannya kecil dan biaya menyiapkan penanganan khusus melebihi
-manfaatnya.
+Tiga dari empat berlevel High, dan ketiganya adalah risiko High tertinggi di
+register. R03 ditambahkan meski berlevel Medium karena menyangkut halaman yang
+akan ditunjukkan saat demo berlangsung.
 
-Tiga dari empat menyangkut kebenaran angka yang ditampilkan ke publik, bukan
-kelancaran sistem. Risiko sebuah atlas kelayakhunian memang lebih banyak ada di
-datanya daripada di kodenya, dan slide ini menunjukkan tim menyadari itu.
+Pemiliknya berbeda-beda, satu per peran: Front End, GIS Developer, System
+Analyst, dan Back End. Satu slide itu sekaligus menunjukkan tanggung jawab
+tersebar ke seluruh tim, bukan menumpuk pada satu orang.
 
 ## Catatan presenter
+
+**R04.** Ini satu-satunya risiko di slide yang sudah pernah terjadi dalam
+bentuk lain pada proyek ini. CARTO mencabut basemap gratisnya di tengah
+pengerjaan dan seluruh permintaan tile dibalas gambar pemberitahuan, sehingga
+peta dasar kosong sampai penyedia diganti ke Esri. Masalahnya sekarang,
+keempat lapisan peta berasal dari Esri saja, jadi kalau hal yang sama terulang,
+tidak ada pilihan yang tersisa. P dinilai 4 karena polanya sudah terbukti satu
+kali, bukan karena perkiraan.
 
 **R05.** Skor dihitung di luar aplikasi lalu disimpan sebagai berkas statis.
 Selama tidak ada yang ditunjuk untuk memperbaruinya, angka periode ini akan
@@ -73,18 +79,14 @@ proyek sendiri dan tidak memanggil API sama sekali, sedangkan Gemini hanya
 dipakai untuk pertanyaan yang tidak terjawab dari data itu. Kalau kuotanya
 habis, halaman tetap menjawab pertanyaan seputar kelurahan dan fasilitas.
 
-**R15.** Seluruh 68 baris data terikat pada kode wilayah yang berlaku saat data
-diambil. Kemungkinan pemerintah mengubahnya kecil, tetapi kalau terjadi,
-dampaknya menyentuh semua baris sekaligus. Diterima dengan pemantauan, karena
-pipeline-nya memang dapat dijalankan ulang dengan berkas batas yang baru.
+## Kalau ditanya risiko di luar slide
 
-## Kalau ditanya kenapa bukan risiko berskor lebih tinggi
+Register memuat 15 risiko terbuka dengan 4 berlevel High. Satu yang berlevel
+High dan tidak masuk slide adalah R06, soal kepemilikan akun Vercel dan
+organisasi GitHub yang belum disepakati untuk sesudah semester berakhir. Itu
+jawaban tambahan yang paling siap dipakai saat tanya jawab, disusul R02 soal
+rute `/api/tanya` yang terbuka tanpa pembatas laju.
 
-Register memuat 15 risiko terbuka dengan 4 berlevel High. Dua yang tidak masuk
-slide ini adalah R04 soal keempat basemap yang berasal dari satu penyedia, dan
-R06 soal kepemilikan akun hosting setelah semester berakhir. Keduanya siap
-dipakai sebagai jawaban tambahan saat tanya jawab.
-
-Kalau ditanya kenapa penomoran mulai dari R02, jawabannya R01 sudah ditutup
-pada 30 November 2026 ketika direktori `app/admin` dihapus dari repositori.
-Halaman admin itu sebelumnya terbit tanpa autentikasi.
+Kalau ditanya kenapa penomoran register mulai dari R02, jawabannya R01 sudah
+ditutup pada 30 November 2026 ketika direktori `app/admin` dihapus dari
+repositori. Halaman admin itu sebelumnya terbit tanpa autentikasi.
