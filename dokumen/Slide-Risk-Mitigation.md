@@ -6,15 +6,15 @@ dengan temuan Praktikum 12 dan bukti di repositori.
 
 ## Slide 1 — Ringkasan respons risiko
 
-Dari 14 risiko yang terdaftar:
+Dari 15 risiko yang terdaftar:
 
 | Strategi | Jumlah | Dipakai ketika |
 |---|---|---|
-| Mitigate | 9 | Penyebabnya tidak bisa dihapus, tetapi dampaknya bisa ditekan |
+| Mitigate | 10 | Penyebabnya tidak bisa dihapus, tetapi dampaknya bisa ditekan |
 | Avoid | 3 | Pemicunya bisa dihilangkan lewat keputusan arsitektur atau lingkup |
 | Accept | 2 | Dampaknya terbatas dan biaya menanganinya melebihi manfaatnya |
 
-Sebaran level: 6 High, 7 Medium, 1 Low.
+Sebaran level: 6 High, 8 Medium, 1 Low.
 
 ## Slide 2 — Enam risiko teratas dan penanganannya
 
