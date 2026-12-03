@@ -4,13 +4,32 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FeatureCollection, Geometry } from "geojson";
-import type { Basemap, OverlayKey } from "../components/leaflet-map";
+import type { Basemap, OverlayKey, StatusLokasi } from "../components/leaflet-map";
 import Map3D from "../components/map-3d";
 import { LegendaPeta } from "../components/legenda";
 import { SelectAnimasi } from "../components/select";
 import { Header, Icon } from "../components/ui";
 import { districts, kelurahanData } from "../data";
 import { SIMBOL_FASKES, SIMBOL_SEKOLAH } from "../lib/simbol";
+import {
+  cariRute,
+  formatDurasi,
+  formatJarak,
+  LABEL_MODA,
+  muatGraf,
+  type HasilRute,
+  type Moda,
+  type Titik,
+} from "../lib/rute";
+import {
+  cariTerdekat,
+  kelurahanDiTitik,
+  muatFasilitas,
+  simbolFasilitas,
+  KATEGORI,
+  RADIUS_PILIHAN,
+  type Fasilitas,
+} from "../lib/terdekat";
 import {
   classes,
   classify,
@@ -63,7 +82,7 @@ const OVERLAY_GROUPS: {
 ];
 
 export default function MapPage() {
-  const [panel, setPanel] = useState<"layers" | "filters">("layers");
+  const [panel, setPanel] = useState<"layers" | "filters" | "terdekat">("layers");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [viewMode, setViewMode] = useState<"2d" | "3d">("2d");
   const [theme, setTheme] = useState<ThemeKey>("skor_livable");
@@ -110,6 +129,135 @@ export default function MapPage() {
   const [filterKelas, setFilterKelas] = useState("Semua klasifikasi");
   const searchInputRef = useRef<HTMLInputElement>(null);
   const mobileSearchInputRef = useRef<HTMLInputElement>(null);
+
+  // ---- Lokasi saya & fasilitas terdekat -----------------------------------
+  const [lokasi, setLokasi] = useState<Titik | null>(null);
+  const [akurasi, setAkurasi] = useState<number | null>(null);
+  const [lokasiManual, setLokasiManual] = useState(false);
+  const [statusLokasi, setStatusLokasi] = useState<StatusLokasi>("diam");
+  const [pesanLokasi, setPesanLokasi] = useState<string | null>(null);
+  const [modePilihLokasi, setModePilihLokasi] = useState(false);
+  const [kategori, setKategori] = useState<string>("semua");
+  const [radius, setRadius] = useState<number>(3000);
+  const [moda, setModa] = useState<Moda>("kaki");
+  const [fasilitas, setFasilitas] = useState<Fasilitas[] | null>(null);
+  const [fasilitasGalat, setFasilitasGalat] = useState<string | null>(null);
+  const [aktif, setAktif] = useState<string | null>(null);
+  const [rute, setRute] = useState<HasilRute | null>(null);
+  const [ruteStatus, setRuteStatus] = useState<"diam" | "memuat" | "gagal">("diam");
+  const [ruteGalat, setRuteGalat] = useState<string | null>(null);
+
+  // Titik fasilitas baru diunduh ketika tab Terdekat benar-benar dibuka.
+  useEffect(() => {
+    if (panel !== "terdekat" || fasilitas) return;
+    muatFasilitas()
+      .then(setFasilitas)
+      .catch((e: unknown) =>
+        setFasilitasGalat(e instanceof Error ? e.message : "Gagal memuat data fasilitas.")
+      );
+  }, [panel, fasilitas]);
+
+  const daftarTerdekat = useMemo(
+    () => (lokasi && fasilitas ? cariTerdekat(lokasi, fasilitas, kategori, radius) : []),
+    [lokasi, fasilitas, kategori, radius]
+  );
+
+  // Nama wilayah dibaca dari poligon kelurahan yang sudah dimuat halaman,
+  // jadi tidak ada panggilan ke layanan reverse geocoding mana pun.
+  const wilayahSaya = useMemo(
+    () => (lokasi && geoData ? kelurahanDiTitik(lokasi, geoData.features) : null),
+    [lokasi, geoData]
+  );
+
+  const pasangLokasi = useCallback((t: Titik, akurasiM: number | null, manual: boolean) => {
+    setLokasi(t);
+    setAkurasi(akurasiM);
+    setLokasiManual(manual);
+    setStatusLokasi("aktif");
+    setPesanLokasi(null);
+    setModePilihLokasi(false);
+    setAktif(null);
+    setRute(null);
+    setRuteGalat(null);
+    setPanel("terdekat");
+    setSidebarOpen(true);
+  }, []);
+
+  const mintaLokasi = useCallback(() => {
+    if (!("geolocation" in navigator)) {
+      setStatusLokasi("diam");
+      setPesanLokasi("Peramban ini tidak menyediakan layanan lokasi.");
+      setPanel("terdekat");
+      return;
+    }
+    setStatusLokasi("memuat");
+    setPesanLokasi(null);
+    setPanel("terdekat");
+    navigator.geolocation.getCurrentPosition(
+      (pos) =>
+        pasangLokasi(
+          { lat: pos.coords.latitude, lon: pos.coords.longitude },
+          pos.coords.accuracy ?? null,
+          false
+        ),
+      (err) => {
+        setStatusLokasi(lokasi ? "aktif" : "diam");
+        setPesanLokasi(
+          err.code === err.PERMISSION_DENIED
+            ? "Izin lokasi ditolak. Anda masih bisa menentukan titik sendiri di peta."
+            : "Lokasi tidak dapat dideteksi. Coba lagi atau tentukan titik sendiri di peta."
+        );
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 }
+    );
+  }, [lokasi, pasangLokasi]);
+
+  const lihatRute = useCallback(
+    async (id: string, modaDipakai: Moda) => {
+      const f = daftarTerdekat.find((x) => x.id === id);
+      if (!f || !lokasi) return;
+      setAktif(id);
+      setRuteStatus("memuat");
+      setRuteGalat(null);
+      try {
+        const hasil = await cariRute(lokasi, { lat: f.lat, lon: f.lon }, modaDipakai);
+        if (!hasil) {
+          setRute(null);
+          setRuteStatus("gagal");
+          setRuteGalat("Tidak ada jalan yang menghubungkan kedua titik untuk moda ini.");
+          return;
+        }
+        setRute(hasil);
+        setRuteStatus("diam");
+      } catch (e: unknown) {
+        setRute(null);
+        setRuteStatus("gagal");
+        setRuteGalat(e instanceof Error ? e.message : "Jaringan jalan gagal dimuat.");
+      }
+    },
+    [daftarTerdekat, lokasi]
+  );
+
+  // Moda diganti: rute yang sedang tampil langsung dihitung ulang di sini,
+  // bukan lewat effect, supaya tidak ada render berantai.
+  const gantiModa = useCallback(
+    (m: Moda) => {
+      setModa(m);
+      if (aktif && rute) void lihatRute(aktif, m);
+    },
+    [aktif, rute, lihatRute]
+  );
+
+  // Graf jalan 2 MB diunduh saat tab dibuka, bukan saat halaman peta dibuka.
+  useEffect(() => {
+    if (panel === "terdekat") void muatGraf().catch(() => {});
+  }, [panel]);
+
+  const sembunyikanRute = useCallback(() => {
+    setRute(null);
+    setRuteStatus("diam");
+    setRuteGalat(null);
+  }, []);
 
   const loadGeoData = useCallback(() => {
     setGeoLoading(true);
@@ -396,9 +544,227 @@ export default function MapPage() {
               <Icon name="sliders" />
               Filter
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={panel === "terdekat"}
+              className={panel === "terdekat" ? "active" : ""}
+              onClick={() => setPanel("terdekat")}
+            >
+              <Icon name="pin" />
+              Terdekat
+            </button>
           </div>
 
-          {panel === "layers" ? (
+          {panel === "terdekat" ? (
+            <div className="layer-list panel-terdekat">
+              <h2 className="terdekat-judul">Fasilitas Terdekat</h2>
+              <p className="terdekat-sub">
+                Temukan fasilitas publik di sekitar lokasi Anda.
+              </p>
+
+              <div className={`kartu-lokasi ${lokasi ? "ada" : ""}`}>
+                <div className="kartu-lokasi-kepala">
+                  <Icon name="locate" size={16} />
+                  <div>
+                    <b>Lokasi Anda</b>
+                    <small>
+                      {statusLokasi === "memuat"
+                        ? "Mendeteksi lokasi..."
+                        : lokasi
+                        ? `${lokasiManual ? "Dipilih di peta" : "Terdeteksi"}${
+                            wilayahSaya?.kelurahan
+                              ? ` · ${wilayahSaya.kelurahan}, ${wilayahSaya.kecamatan}`
+                              : " · di luar batas Kota Bogor"
+                          }`
+                        : "Belum terdeteksi"}
+                    </small>
+                    {lokasi && !lokasiManual && akurasi && (
+                      <small>Akurasi sekitar {formatJarak(akurasi)}</small>
+                    )}
+                  </div>
+                </div>
+                {pesanLokasi && (
+                  <p className="kartu-lokasi-pesan" role="status">
+                    {pesanLokasi}
+                  </p>
+                )}
+                <div className="kartu-lokasi-aksi">
+                  <button
+                    type="button"
+                    className="button button-small"
+                    onClick={mintaLokasi}
+                    disabled={statusLokasi === "memuat"}
+                  >
+                    {statusLokasi === "memuat"
+                      ? "Mendeteksi..."
+                      : lokasi
+                      ? "Perbarui lokasi"
+                      : "Deteksi lokasi"}
+                  </button>
+                  <button
+                    type="button"
+                    className={`quiet-button button-small ${modePilihLokasi ? "aktif" : ""}`}
+                    onClick={() => setModePilihLokasi((v) => !v)}
+                    aria-pressed={modePilihLokasi}
+                  >
+                    {modePilihLokasi ? "Klik titik di peta" : "Pilih di peta"}
+                  </button>
+                </div>
+              </div>
+
+              <label className="control-label" htmlFor="kategori-select">
+                Jenis fasilitas
+              </label>
+              <SelectAnimasi
+                id="kategori-select"
+                label="Jenis fasilitas"
+                value={kategori}
+                options={KATEGORI.map((k) => ({ value: k.nilai, label: k.label }))}
+                onChange={(v) => {
+                  setKategori(v);
+                  setAktif(null);
+                  sembunyikanRute();
+                }}
+              />
+
+              <p className="control-label">Radius pencarian</p>
+              <div className="segmen">
+                {RADIUS_PILIHAN.map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    className={radius === r ? "active" : ""}
+                    aria-pressed={radius === r}
+                    onClick={() => {
+                      setRadius(r);
+                      setAktif(null);
+                      sembunyikanRute();
+                    }}
+                  >
+                    {r / 1000} km
+                  </button>
+                ))}
+              </div>
+
+              <p className="control-label">Moda perjalanan</p>
+              <div className="segmen segmen-moda">
+                {([
+                  ["kaki", "walk", "Jalan kaki"],
+                  ["sepeda", "bike", "Sepeda"],
+                  ["mobil", "transport", "Mobil"],
+                ] as [Moda, string, string][]).map(([m, ikon, label]) => (
+                  <button
+                    key={m}
+                    type="button"
+                    className={moda === m ? "active" : ""}
+                    aria-pressed={moda === m}
+                    onClick={() => gantiModa(m)}
+                  >
+                    <Icon name={ikon} size={15} />
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              {fasilitasGalat ? (
+                <p className="terdekat-kosong" role="alert">
+                  {fasilitasGalat}
+                </p>
+              ) : !lokasi ? (
+                <p className="terdekat-kosong">
+                  Aktifkan lokasi Anda atau pilih satu titik di peta untuk melihat
+                  fasilitas di sekitarnya.
+                </p>
+              ) : !fasilitas ? (
+                <p className="terdekat-kosong" role="status">
+                  Memuat data fasilitas...
+                </p>
+              ) : daftarTerdekat.length === 0 ? (
+                <p className="terdekat-kosong">
+                  Tidak ada fasilitas yang ditemukan dalam radius ini. Coba perbesar
+                  radius pencarian atau pilih jenis fasilitas lainnya.
+                </p>
+              ) : (
+                <>
+                  <p className="terdekat-hitung">
+                    <b>{daftarTerdekat.length} fasilitas</b> dalam radius{" "}
+                    {radius / 1000} km, diurutkan menurut jarak garis lurus.
+                  </p>
+                  {ruteGalat && (
+                    <p className="terdekat-kosong" role="alert">
+                      {ruteGalat}
+                    </p>
+                  )}
+                  <ul className="daftar-terdekat">
+                    {daftarTerdekat.slice(0, 40).map((f, i) => {
+                      const s = simbolFasilitas(f.jenis);
+                      const dipilih = f.id === aktif;
+                      return (
+                        <li
+                          key={f.id}
+                          className={`kartu-fasilitas ${dipilih ? "aktif" : ""}`}
+                        >
+                          <button
+                            type="button"
+                            className="kartu-fasilitas-utama"
+                            onClick={() => setAktif(dipilih ? null : f.id)}
+                            aria-expanded={dipilih}
+                          >
+                            <i
+                              className="layer-symbol"
+                              style={{ background: s.warna }}
+                              aria-hidden="true"
+                            />
+                            <span>
+                              <b>{f.nama}</b>
+                              <small>
+                                {s.label}
+                                {f.kelurahan ? ` · ${f.kelurahan}` : ""}
+                              </small>
+                              <small>
+                                {formatJarak(f.jarakLurusM)} garis lurus dari lokasi Anda
+                              </small>
+                            </span>
+                            {i === 0 && <em className="lencana">Terdekat</em>}
+                          </button>
+                          {dipilih && (
+                            <div className="kartu-fasilitas-rute">
+                              {rute && (
+                                <p>
+                                  <b>{formatJarak(rute.jarakM)}</b> lewat jalan ·
+                                  estimasi {formatDurasi(rute.durasiDetik)}{" "}
+                                  {LABEL_MODA[moda]}
+                                </p>
+                              )}
+                              <button
+                                type="button"
+                                className="button button-small full"
+                                onClick={() => (rute ? sembunyikanRute() : lihatRute(f.id, moda))}
+                                disabled={ruteStatus === "memuat"}
+                              >
+                                {ruteStatus === "memuat"
+                                  ? "Menghitung rute..."
+                                  : rute
+                                  ? "Sembunyikan Rute"
+                                  : "Lihat Rute"}
+                              </button>
+                            </div>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  {daftarTerdekat.length > 40 && (
+                    <p className="terdekat-kosong">
+                      Menampilkan 40 terdekat dari {daftarTerdekat.length} fasilitas.
+                      Perkecil radius untuk daftar yang lebih ringkas.
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+          ) : panel === "layers" ? (
             <div className="layer-list">
               <label className="control-label" htmlFor="theme-select">
                 Peta tematik
@@ -618,6 +984,23 @@ export default function MapPage() {
               visibleKodes={visibleKodes}
               onSelect={setSelectedKode}
               onSiap={() => setPetaSiap(true)}
+              statusLokasi={statusLokasi}
+              modePilihLokasi={modePilihLokasi}
+              onLokasiKlik={mintaLokasi}
+              onPetaKlik={(t) => pasangLokasi(t, null, true)}
+              terdekat={{
+                lokasi,
+                akurasiM: akurasi,
+                radiusM: radius,
+                daftar: daftarTerdekat.slice(0, 40),
+                aktif,
+                rute: rute?.titik ?? null,
+                onPilih: (id) => {
+                  setAktif(id);
+                  setPanel("terdekat");
+                  setSidebarOpen(true);
+                },
+              }}
             />
           )}
 

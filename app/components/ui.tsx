@@ -153,6 +153,46 @@ export function Icon({ name, size = 18 }: { name: string; size?: number }) {
         <path d="m8 20-1 2M13 20l-1 2M18 20l-1 2" />
       </>
     ),
+    pin: (
+      <>
+        <path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z" />
+        <circle cx="12" cy="10" r="2.6" />
+      </>
+    ),
+    locate: (
+      <>
+        <circle cx="12" cy="12" r="6" />
+        <circle cx="12" cy="12" r="1.6" />
+        <path d="M12 2v3M12 19v3M2 12h3M19 12h3" />
+      </>
+    ),
+    walk: (
+      <>
+        <circle cx="13" cy="4" r="1.8" />
+        <path d="m11 21 2-6-3-3 1-5 3 3 3 1" />
+        <path d="m10 12-3 3-1 6" />
+      </>
+    ),
+    bike: (
+      <>
+        <circle cx="5.5" cy="17" r="3.5" />
+        <circle cx="18.5" cy="17" r="3.5" />
+        <path d="M15 5h3M12 17l3-8 3.5 8M12 17H5.5l6-6h4" />
+      </>
+    ),
+    route: (
+      <>
+        <circle cx="5" cy="19" r="2.4" />
+        <circle cx="19" cy="5" r="2.4" />
+        <path d="M16.6 5H10a3 3 0 0 0 0 6h4a3 3 0 0 1 0 6H7.4" />
+      </>
+    ),
+    hospital: (
+      <>
+        <path d="M4 21V8l8-5 8 5v13" />
+        <path d="M12 9v6M9 12h6" />
+      </>
+    ),
   };
   return (
     <svg

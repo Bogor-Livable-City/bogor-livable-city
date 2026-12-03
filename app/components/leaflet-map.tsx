@@ -9,6 +9,24 @@ import { useEffect, useRef } from "react";
 import type { Feature, FeatureCollection, Geometry, Position } from "geojson";
 import { classify, fmt, shadeHex, type KelurahanProps, type ThemeKey } from "../lib/livability";
 import { badgeHtml, SIMBOL_FASKES, SIMBOL_SEKOLAH, UKURAN_PETA, type SimbolTitik } from "../lib/simbol";
+import { simbolFasilitas, type FasilitasBerjarak } from "../lib/terdekat";
+import type { Titik } from "../lib/rute";
+
+export type StatusLokasi = "diam" | "memuat" | "aktif";
+
+// Biru lokasi pengguna sengaja di luar palet hijau peta supaya tidak tertukar
+// dengan simbol fasilitas mana pun.
+const BIRU_LOKASI = "#2877DF";
+
+export type DataTerdekat = {
+  lokasi: Titik | null;
+  akurasiM: number | null;
+  radiusM: number;
+  daftar: FasilitasBerjarak[];
+  aktif: string | null;
+  rute: [number, number][] | null;
+  onPilih: (id: string) => void;
+};
 
 export type OverlayKey =
   | "labels"
@@ -66,6 +84,11 @@ type Props = {
   visibleKodes: Set<string> | null; // null = semua tampil
   onSelect: (kode: string | null) => void;
   onSiap?: () => void; // dipanggil sekali setelah kanvas peta benar-benar terbentuk
+  terdekat?: DataTerdekat;
+  statusLokasi?: StatusLokasi;
+  modePilihLokasi?: boolean;
+  onLokasiKlik?: () => void;
+  onPetaKlik?: (t: Titik) => void;
 };
 
 const BASEMAPS: Record<
@@ -152,6 +175,11 @@ export default function LeafletMap({
   visibleKodes,
   onSelect,
   onSiap,
+  terdekat,
+  statusLokasi = "diam",
+  modePilihLokasi = false,
+  onLokasiKlik,
+  onPetaKlik,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -160,9 +188,16 @@ export default function LeafletMap({
   const labelGroupRef = useRef<L.LayerGroup | null>(null);
   const overlayRefs = useRef<Partial<Record<OverlayKey, L.Layer>>>({});
   const overlayLoading = useRef<Partial<Record<OverlayKey, Promise<L.Layer>>>>({});
+  const terdekatRef = useRef<L.LayerGroup | null>(null);
+  const tombolLokasiRef = useRef<HTMLAnchorElement | null>(null);
 
   const state = useRef({ theme, fillOpacity, selectedKode, visibleKodes, onSelect, onSiap });
   state.current = { theme, fillOpacity, selectedKode, visibleKodes, onSelect, onSiap };
+
+  // Dipegang di ref supaya handler Leaflet yang dipasang sekali tetap memanggil
+  // callback terbaru tanpa perlu membangun ulang peta.
+  const aksi = useRef({ onLokasiKlik, onPetaKlik, modePilihLokasi });
+  aksi.current = { onLokasiKlik, onPetaKlik, modePilihLokasi };
 
   const stateOverlays = useRef(overlays);
   stateOverlays.current = overlays;
@@ -178,6 +213,29 @@ export default function LeafletMap({
       zoomSnap: 0.5,
       preferCanvas: false,
     });
+    // Ditambahkan sebelum kontrol zoom supaya tombolnya duduk tepat di atasnya,
+    // mengikuti penumpukan bawaan Leaflet, bukan posisi absolut yang ditebak.
+    const KontrolLokasi = L.Control.extend({
+      onAdd() {
+        const kotak = L.DomUtil.create("div", "leaflet-bar leaflet-control tombol-lokasi");
+        const a = L.DomUtil.create("a", "", kotak) as HTMLAnchorElement;
+        a.href = "#";
+        a.title = "Lokasi Saya";
+        a.setAttribute("role", "button");
+        a.setAttribute("aria-label", "Lokasi Saya");
+        a.innerHTML =
+          '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" ' +
+          'stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="6"/>' +
+          '<circle cx="12" cy="12" r="1.6"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>';
+        L.DomEvent.on(a, "click", (e) => {
+          L.DomEvent.stop(e);
+          aksi.current.onLokasiKlik?.();
+        });
+        tombolLokasiRef.current = a;
+        return kotak;
+      },
+    });
+    new KontrolLokasi({ position: "bottomright" }).addTo(map);
     L.control.zoom({ position: "bottomright" }).addTo(map);
     L.control.scale({ position: "bottomright", imperial: false }).addTo(map);
 
@@ -188,8 +246,12 @@ export default function LeafletMap({
     // Titik fasilitas di atas segalanya; sebelumnya ikut overlayPane bawaan (400)
     // dan tertimbun poligon choropleth yang panenya dibuat belakangan.
     map.createPane("titik").style.zIndex = "470";
+    // Rute dan lingkaran radius di bawah titik fasilitas supaya markernya
+    // tetap bisa diklik, tetapi di atas choropleth agar garisnya terbaca.
+    map.createPane("rute").style.zIndex = "455";
     map.getPane("jalan")!.style.pointerEvents = "none";
     map.getPane("batas")!.style.pointerEvents = "none";
+    map.getPane("rute")!.style.pointerEvents = "none";
 
     const styleFor = (f?: Feature<Geometry, KelurahanProps>): L.PathOptions => {
       if (!f) return {};
@@ -240,7 +302,12 @@ export default function LeafletMap({
             choropleth.resetStyle(l);
             angkatTerpilih(choropleth, state.current.selectedKode);
           },
-          click: () => state.current.onSelect(p.kode),
+          // Saat pengguna sedang menentukan titik lokasinya, klik pada poligon
+          // hanya boleh menetapkan titik, bukan sekaligus membuka kelurahan.
+          click: () => {
+            if (aksi.current.modePilihLokasi) return;
+            state.current.onSelect(p.kode);
+          },
         });
       },
     }).addTo(map);
@@ -258,8 +325,15 @@ export default function LeafletMap({
     const kunciMinZoom = () => map.setMinZoom(map.getBoundsZoom(batasKota) - 1);
     kunciMinZoom();
     // Batas panning harus lebih lebar daripada layar. Kalau lebih sempit,
-    // Leaflet memaksa peta ke tengah batasnya dan geseran di atas batal.
+    // Leaflet memaksa peta ke tengah batasnya, geseran di atas batal, dan
+    // pergeseran sidebar pada pandanganKota ikut terbuang sehingga kota
+    // terlempar ke tepi layar. Sudah dicoba dengan sabuk 3 km dan gagal begitu.
     map.setMaxBounds(batasKota.pad(1.6));
+    terdekatRef.current = L.layerGroup().addTo(map);
+    map.on("click", (e: L.LeafletMouseEvent) => {
+      if (!aksi.current.modePilihLokasi) return;
+      aksi.current.onPetaKlik?.({ lat: e.latlng.lat, lon: e.latlng.lng });
+    });
     mapRef.current = map;
     state.current.onSiap?.();
 
@@ -276,10 +350,88 @@ export default function LeafletMap({
       choroplethRef.current = null;
       baseLayerRef.current = null;
       labelGroupRef.current = null;
+      terdekatRef.current = null;
+      tombolLokasiRef.current = null;
       overlayRefs.current = {};
       overlayLoading.current = {};
     };
   }, [data]);
+
+  // ---- Tombol "Lokasi Saya": keadaan dan kursor mode pilih titik -----------
+  useEffect(() => {
+    const a = tombolLokasiRef.current;
+    if (a) {
+      a.classList.toggle("memuat", statusLokasi === "memuat");
+      a.classList.toggle("aktif", statusLokasi === "aktif");
+      a.setAttribute("aria-busy", statusLokasi === "memuat" ? "true" : "false");
+    }
+    const wadah = containerRef.current;
+    if (wadah) wadah.classList.toggle("pilih-titik", modePilihLokasi);
+  }, [statusLokasi, modePilihLokasi]);
+
+  // ---- Lokasi pengguna, radius pencarian, fasilitas terdekat, dan rute ------
+  useEffect(() => {
+    const map = mapRef.current;
+    const grup = terdekatRef.current;
+    if (!map || !grup) return;
+    grup.clearLayers();
+    if (!terdekat) return;
+    const { lokasi, akurasiM, radiusM, daftar, aktif, rute, onPilih } = terdekat;
+
+    if (rute && rute.length > 1) {
+      // Garis putih di bawah supaya rute tetap terbaca di atas basemap mana pun.
+      L.polyline(rute, { pane: "rute", color: "#ffffff", weight: 8, opacity: 0.9 }).addTo(grup);
+      L.polyline(rute, { pane: "rute", color: BIRU_LOKASI, weight: 4.5, opacity: 1 }).addTo(grup);
+    }
+
+    if (lokasi) {
+      const pusat: L.LatLngExpression = [lokasi.lat, lokasi.lon];
+      L.circle(pusat, {
+        pane: "rute",
+        radius: radiusM,
+        color: BIRU_LOKASI,
+        weight: 1.4,
+        dashArray: "6 6",
+        fillColor: BIRU_LOKASI,
+        fillOpacity: 0.09,
+      }).addTo(grup);
+      if (akurasiM && akurasiM > 15) {
+        // Lingkaran akurasi GPS dibedakan: tanpa garis putus dan jauh lebih pudar.
+        L.circle(pusat, {
+          pane: "rute",
+          radius: akurasiM,
+          color: BIRU_LOKASI,
+          weight: 1,
+          opacity: 0.45,
+          fillColor: BIRU_LOKASI,
+          fillOpacity: 0.16,
+        }).addTo(grup);
+      }
+      L.marker(pusat, {
+        pane: "titik",
+        icon: L.divIcon({ className: "titik-saya", html: "<span></span>", iconSize: [18, 18] }),
+        keyboard: false,
+      })
+        .bindTooltip("Lokasi Anda", { direction: "top", className: "rb-tooltip" })
+        .addTo(grup);
+    }
+
+    for (const f of daftar) {
+      const s = simbolFasilitas(f.jenis);
+      const dipilih = f.id === aktif;
+      const m = L.marker([f.lat, f.lon], {
+        pane: "titik",
+        icon: L.divIcon({
+          className: `titik-marker titik-terdekat ${dipilih ? "titik-aktif" : ""}`,
+          html: badgeHtml(s, dipilih ? UKURAN_PETA + 8 : UKURAN_PETA),
+          iconSize: [0, 0],
+        }),
+        title: f.nama,
+      });
+      m.on("click", () => onPilih(f.id));
+      m.addTo(grup);
+    }
+  }, [terdekat]);
 
   // ---- Basemap switcher (Terang / Satelit / Jalan OSM) ---------------------
   useEffect(() => {

@@ -2984,3 +2984,306 @@ html[data-splash="done"] .rb-site-stage {
 .standard-page {
   width: 100%;
 }
+
+/* ===================================================================
+   Panel "Terdekat": lokasi pengguna, fasilitas di sekitarnya, dan rute.
+   Memakai token dan pola yang sama dengan tab Layer dan Filter, supaya
+   ketiganya terbaca sebagai satu panel yang sama.
+   =================================================================== */
+
+/* Tab ketiga; sebelumnya kolomnya dipatok dua di globals.css. */
+.map-tabs {
+  grid-template-columns: 1fr 1fr 1fr;
+}
+
+.panel-terdekat {
+  padding-top: 18px;
+}
+
+.terdekat-judul {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.terdekat-sub {
+  margin: 4px 0 16px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.kartu-lokasi {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  padding: 12px;
+}
+
+.kartu-lokasi.ada {
+  border-color: #bcd9cd;
+  background: var(--mist);
+}
+
+.kartu-lokasi-kepala {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
+  color: var(--green);
+}
+
+.kartu-lokasi-kepala > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.kartu-lokasi-kepala b {
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.kartu-lokasi-kepala small {
+  font-size: 10.5px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.kartu-lokasi-pesan {
+  margin: 10px 0 0;
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: #8a4b2a;
+}
+
+.kartu-lokasi-aksi {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  margin-top: 11px;
+}
+
+.kartu-lokasi-aksi .button,
+.kartu-lokasi-aksi .quiet-button {
+  min-height: 34px;
+  padding: 0 10px;
+  font-size: 11px;
+  border-radius: 7px;
+}
+
+.kartu-lokasi-aksi .quiet-button.aktif {
+  border-color: var(--green);
+  background: #fff;
+  color: var(--green);
+}
+
+/* Segmented control dipakai dua kali: radius dan moda perjalanan. */
+.segmen {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+
+.segmen-moda {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.segmen button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 36px;
+  padding: 6px 2px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fff;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.segmen button:hover {
+  border-color: var(--green);
+  color: var(--green);
+}
+
+.segmen button.active {
+  border-color: var(--green);
+  background: var(--mist);
+  color: var(--green);
+}
+
+.terdekat-hitung {
+  margin: 18px 0 9px;
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.terdekat-hitung b {
+  color: var(--ink);
+}
+
+.terdekat-kosong {
+  margin: 16px 0 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 10.5px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.daftar-terdekat {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.kartu-fasilitas {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.kartu-fasilitas.aktif {
+  border-color: var(--green);
+  background: var(--mist);
+}
+
+.kartu-fasilitas-utama {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 11px 10px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.kartu-fasilitas-utama > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.kartu-fasilitas-utama .layer-symbol {
+  margin-top: 3px;
+  flex: 0 0 auto;
+}
+
+.kartu-fasilitas-utama b {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--ink);
+}
+
+.kartu-fasilitas-utama small {
+  font-size: 10px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.lencana {
+  position: absolute;
+  top: 9px;
+  right: 9px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--green);
+  color: #fff;
+  font-size: 8.5px;
+  font-weight: 700;
+  font-style: normal;
+}
+
+.kartu-fasilitas-rute {
+  padding: 0 10px 11px;
+}
+
+.kartu-fasilitas-rute p {
+  margin: 0 0 8px;
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.kartu-fasilitas-rute b {
+  color: var(--ink);
+}
+
+.kartu-fasilitas-rute .button {
+  min-height: 34px;
+  font-size: 11px;
+  border-radius: 7px;
+}
+
+/* ---- Penanda di peta ---------------------------------------------- */
+
+/* Titik biru lokasi pengguna, bukan simbol fasilitas mana pun. */
+.titik-saya span {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #2877df;
+  border: 3px solid #fff;
+  outline: 1px solid rgba(40, 119, 223, 0.55);
+}
+
+/* Fasilitas yang sedang dipilih dibesarkan dan diberi cincin, bukan diganti
+   warnanya, supaya jenisnya tetap terbaca. */
+.titik-aktif .titik-badge {
+  outline: 3px solid #fff;
+  box-shadow: 0 0 0 4px rgba(14, 91, 83, 0.55);
+}
+
+.tombol-lokasi a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink);
+}
+
+.tombol-lokasi a svg {
+  width: 17px;
+  height: 17px;
+}
+
+.tombol-lokasi a.aktif {
+  color: #2877df;
+}
+
+.tombol-lokasi a.memuat {
+  color: var(--muted);
+  animation: lokasi-denyut 1.1s ease-in-out infinite;
+}
+
+@keyframes lokasi-denyut {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* Saat memilih titik secara manual, kursornya harus memberi tahu. */
+.leaflet-host.pilih-titik,
+.leaflet-host.pilih-titik .leaflet-grab {
+  cursor: crosshair;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tombol-lokasi a.memuat {
+    animation: none;
+  }
+}
