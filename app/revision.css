@@ -3512,3 +3512,31 @@ html[data-splash="done"] .rb-site-stage {
   font-weight: 650;
   padding: 0;
 }
+
+/* Titik hasil pencarian: pin yang muncul walau layer fasilitasnya mati. */
+.titik-sorot .titik-badge,
+.titik-sorot .pin-sorot {
+  transform: translate(-50%, -50%);
+}
+
+.titik-sorot .titik-badge {
+  outline: 3px solid #fff;
+  box-shadow: 0 0 0 4px rgba(14, 91, 83, 0.5);
+}
+
+.pin-sorot {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50% 50% 50% 0;
+  rotate: -45deg;
+  background: var(--green);
+  border: 3px solid #fff;
+  outline: 1px solid rgba(14, 91, 83, 0.5);
+}
+
+/* Hasil pencarian titik memakai ikon pin di kanan, bukan angka skor. */
+.search-results button > svg {
+  flex: 0 0 auto;
+  color: var(--green);
+}

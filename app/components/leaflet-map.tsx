@@ -14,6 +14,15 @@ import type { Titik } from "../lib/rute";
 
 export type StatusLokasi = "diam" | "memuat" | "aktif";
 
+/** Titik hasil pencarian yang disorot di peta, lepas dari toggle layer. */
+export type TitikSorot = {
+  lat: number;
+  lon: number;
+  nama: string;
+  keterangan: string;
+  jenis?: string; // jenis fasilitas, bila titiknya memang fasilitas
+};
+
 // Biru lokasi pengguna sengaja di luar palet hijau peta supaya tidak tertukar
 // dengan simbol fasilitas mana pun.
 const BIRU_LOKASI = "#2877DF";
@@ -92,6 +101,7 @@ type Props = {
   onLokasiKlik?: () => void;
   onPetaKlik?: (t: Titik) => void;
   fokusRute?: number; // dinaikkan pemanggil tiap kali rute perlu dimuat ke layar
+  sorot?: TitikSorot | null;
 };
 
 const BASEMAPS: Record<
@@ -184,6 +194,7 @@ export default function LeafletMap({
   onLokasiKlik,
   onPetaKlik,
   fokusRute = 0,
+  sorot = null,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -193,6 +204,7 @@ export default function LeafletMap({
   const overlayRefs = useRef<Partial<Record<OverlayKey, L.Layer>>>({});
   const overlayLoading = useRef<Partial<Record<OverlayKey, Promise<L.Layer>>>>({});
   const terdekatRef = useRef<L.LayerGroup | null>(null);
+  const sorotRef = useRef<L.Marker | null>(null);
   const tombolLokasiRef = useRef<HTMLAnchorElement | null>(null);
 
   const state = useRef({ theme, fillOpacity, selectedKode, visibleKodes, onSelect, onSiap });
@@ -355,6 +367,7 @@ export default function LeafletMap({
       baseLayerRef.current = null;
       labelGroupRef.current = null;
       terdekatRef.current = null;
+      sorotRef.current = null;
       tombolLokasiRef.current = null;
       overlayRefs.current = {};
       overlayLoading.current = {};
@@ -458,6 +471,35 @@ export default function LeafletMap({
       m.addTo(grup);
     }
   }, [terdekat]);
+
+  // ---- Titik hasil pencarian: terbang ke sana lalu buka detailnya ---------
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    sorotRef.current?.remove();
+    sorotRef.current = null;
+    if (!sorot) return;
+
+    const simbol = sorot.jenis ? simbolFasilitas(sorot.jenis) : null;
+    const m = L.marker([sorot.lat, sorot.lon], {
+      pane: "titik",
+      zIndexOffset: 1000,
+      icon: L.divIcon({
+        className: "titik-sorot",
+        html: simbol ? badgeHtml(simbol, UKURAN_PETA + 6) : '<span class="pin-sorot"></span>',
+        iconSize: [0, 0],
+      }),
+    })
+      .bindPopup(
+        `<b>${escapeHtml(sorot.nama)}</b><br/><span>${escapeHtml(sorot.keterangan)}</span>`,
+        { className: "rb-popup", offset: [0, -14] }
+      )
+      .addTo(map);
+    sorotRef.current = m;
+    // Zoom 17 kira-kira satu blok, cukup untuk melihat titiknya sendiri.
+    map.flyTo([sorot.lat, sorot.lon], 17, { duration: 0.8 });
+    map.once("moveend", () => m.openPopup());
+  }, [sorot]);
 
   // ---- Muat rute ke layar atas permintaan pemanggil ------------------------
   useEffect(() => {

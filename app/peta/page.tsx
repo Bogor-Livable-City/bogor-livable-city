@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { FeatureCollection, Geometry } from "geojson";
-import type { Basemap, OverlayKey, StatusLokasi } from "../components/leaflet-map";
+import type { Basemap, OverlayKey, StatusLokasi, TitikSorot } from "../components/leaflet-map";
 import Map3D from "../components/map-3d";
 import { LegendaPeta } from "../components/legenda";
 import { SelectAnimasi } from "../components/select";
@@ -86,6 +86,10 @@ const OVERLAY_GROUPS: {
   },
 ];
 
+
+type HasilCari =
+  | { tipe: "kelurahan"; id: string; nama: string; ket: string; nilai: string }
+  | { tipe: "titik"; id: string; nama: string; ket: string; lat: number; lon: number; jenis?: string };
 
 /** Titik wakil sebuah poligon: rata-rata cincin luarnya, cukup untuk sasaran pencarian. */
 function pusatFitur(geom: Geometry): [number, number] {
@@ -265,6 +269,44 @@ export default function MapPage() {
   const tiketJangkauan = useRef(0);
   const tiketRute = useRef(0);
 
+  const [sorot, setSorot] = useState<TitikSorot | null>(null);
+
+  // Izin lokasi diminta sekali saat peta dibuka, seperti aplikasi peta pada
+  // umumnya, supaya titik biru langsung muncul tanpa menekan tombol apa pun.
+  // Panel tidak ikut dibuka: ini hanya menandai posisi, bukan memulai pencarian.
+  useEffect(() => {
+    if (!("geolocation" in navigator)) return;
+    let batal = false;
+    void (async () => {
+      try {
+        // Kalau izinnya sudah pernah ditolak, jangan tanya lagi tiap kunjungan.
+        const izin = await navigator.permissions?.query({ name: "geolocation" as PermissionName });
+        if (izin?.state === "denied") return;
+      } catch {
+        // Permissions API tidak tersedia; langsung minta saja.
+      }
+      if (batal) return;
+      setStatusLokasi("memuat");
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          if (batal) return;
+          setLokasi({ lat: pos.coords.latitude, lon: pos.coords.longitude });
+          setAkurasi(pos.coords.accuracy ?? null);
+          setLokasiManual(false);
+          setLabelAsal("Lokasi Saya");
+          setStatusLokasi("aktif");
+        },
+        () => {
+          if (!batal) setStatusLokasi("diam");
+        },
+        { enableHighAccuracy: true, timeout: 12000, maximumAge: 300000 }
+      );
+    })();
+    return () => {
+      batal = true;
+    };
+  }, []);
+
   // Titik fasilitas baru diunduh ketika tab Aksesibilitas benar-benar dibuka.
   useEffect(() => {
     if (panel !== "akses" || fasilitas) return;
@@ -285,7 +327,7 @@ export default function MapPage() {
       // Menunggu satu microtask: badan effect selesai dulu, baru state diubah.
       await Promise.resolve();
       if (batal) return;
-      if (!lokasi) {
+      if (!lokasi || panel !== "akses") {
         jangkauanRef.current = null;
         setDaftar([]);
         setArea([]);
@@ -316,7 +358,7 @@ export default function MapPage() {
     return () => {
       batal = true;
     };
-  }, [lokasi, moda, batasM, kategori, fasilitas]);
+  }, [lokasi, moda, batasM, kategori, fasilitas, panel]);
 
   // Nama wilayah dibaca dari poligon kelurahan yang sudah dimuat halaman,
   // jadi tidak ada panggilan ke layanan reverse geocoding mana pun.
@@ -328,7 +370,8 @@ export default function MapPage() {
   // Indeks pencarian tempat baru disusun ketika mode Rute dibuka.
   const [tempatIdx, setTempatIdx] = useState<Tempat[] | null>(null);
   useEffect(() => {
-    if (panel !== "akses" || modeAkses !== "rute" || tempatIdx || !geoData) return;
+    const perlu = (panel === "akses" && modeAkses === "rute") || searchQuery.trim().length >= 2;
+    if (!perlu || tempatIdx || !geoData) return;
     const wilayah = geoData.features.map((f) => {
       const [lat, lon] = pusatFitur(f.geometry);
       return { kelurahan: f.properties.kelurahan, kecamatan: f.properties.kecamatan, lat, lon };
@@ -336,7 +379,7 @@ export default function MapPage() {
     muatTempat(wilayah)
       .then(setTempatIdx)
       .catch(() => setTempatIdx([]));
-  }, [panel, modeAkses, tempatIdx, geoData]);
+  }, [panel, modeAkses, tempatIdx, geoData, searchQuery]);
 
   const namaTujuanAktif = useMemo(() => {
     if (aktif) return daftar.find((f) => f.id === aktif)?.nama ?? "Tujuan";
@@ -563,17 +606,73 @@ export default function MapPage() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const searchMatches = useMemo(() => {
+  // Satu daftar untuk kelurahan, fasilitas, nama jalan, dan koordinat yang
+  // diketik. Kelurahan didahulukan karena itu isi utama peta ini.
+  const searchMatches = useMemo((): HasilCari[] => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return [];
-    return kelurahanData
-      .filter(
-        (k) =>
-          k.kelurahan.toLowerCase().includes(q) ||
-          k.kecamatan.toLowerCase().includes(q)
-      )
-      .slice(0, 8);
-  }, [searchQuery]);
+    if (q.length < 1) return [];
+    const wilayah: HasilCari[] = kelurahanData
+      .filter((k) => k.kelurahan.toLowerCase().includes(q) || k.kecamatan.toLowerCase().includes(q))
+      .slice(0, 6)
+      .map((k) => ({
+        tipe: "kelurahan",
+        id: k.kode,
+        nama: k.kelurahan,
+        ket: `${k.kecamatan} · #${k.peringkat}`,
+        nilai: fmt(k[theme]),
+      }));
+    const titik: HasilCari[] = (tempatIdx ? cariTempat(tempatIdx, searchQuery, lokasi, 6) : [])
+      .filter((t) => t.jenis !== "kelurahan")
+      .map((t) => ({
+        tipe: "titik",
+        id: t.id,
+        nama: t.nama,
+        ket: t.keterangan,
+        lat: t.lat,
+        lon: t.lon,
+        jenis: t.jenisFasilitas,
+      }));
+    return [...wilayah, ...titik].slice(0, 10);
+  }, [searchQuery, theme, tempatIdx, lokasi]);
+
+  /** Buka hasil pencarian: kelurahan dipilih, titik disorot dan dizoom. */
+  const bukaHasil = useCallback((h: HasilCari) => {
+    setSearchQuery("");
+    if (h.tipe === "kelurahan") {
+      setSorot(null);
+      setSelectedKode(h.id);
+      return;
+    }
+    setSelectedKode(null);
+    setSorot({ lat: h.lat, lon: h.lon, nama: h.nama, keterangan: h.ket, jenis: h.jenis });
+  }, []);
+
+  const daftarHasil = (
+    <div className="search-results" role="listbox" aria-label="Hasil pencarian">
+      {searchMatches.length > 0 ? (
+        searchMatches.map((h) => (
+          <button
+            key={`${h.tipe}-${h.id}`}
+            type="button"
+            role="option"
+            aria-selected={false}
+            onClick={() => bukaHasil(h)}
+          >
+            <div>
+              <b>{h.nama}</b>
+              <small>{h.ket}</small>
+            </div>
+            {h.tipe === "kelurahan" ? <strong>{h.nilai}</strong> : <Icon name="pin" size={14} />}
+          </button>
+        ))
+      ) : (
+        <div className="search-empty">
+          Tidak ada kelurahan, kecamatan, atau titik lokasi yang cocok dengan &ldquo;
+          {searchQuery}&rdquo;.
+        </div>
+      )}
+    </div>
+  );
 
   const kelurahanOptions = useMemo(() => {
     if (filterKecamatan === "Semua kecamatan") return kelurahanData;
@@ -672,38 +771,14 @@ export default function MapPage() {
                 ref={mobileSearchInputRef}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                aria-label="Cari kecamatan atau kelurahan"
-                placeholder="Cari Kelurahan / Kecamatan"
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && searchMatches.length) bukaHasil(searchMatches[0]);
+              }}
+                aria-label="Cari kelurahan, kecamatan, atau titik lokasi"
+                placeholder="Cari Kelurahan / Kecamatan / Titik Lokasi"
               />
             </div>
-            {searchQuery.trim().length > 0 && (
-              <div className="search-results" role="region" aria-label="Hasil pencarian">
-                {searchMatches.length > 0 ? (
-                  searchMatches.map((m) => (
-                    <button
-                      key={m.kode}
-                      type="button"
-                      onClick={() => {
-                        setSelectedKode(m.kode);
-                        setSearchQuery("");
-                      }}
-                    >
-                      <div>
-                        <b>{m.kelurahan}</b>
-                        <small>
-                          {m.kecamatan} · #{m.peringkat}
-                        </small>
-                      </div>
-                      <strong>{fmt(m[theme])}</strong>
-                    </button>
-                  ))
-                ) : (
-                  <div className="search-empty">
-                    Tidak ada kelurahan yang cocok dengan &ldquo;{searchQuery}&rdquo;.
-                  </div>
-                )}
-              </div>
-            )}
+            {searchQuery.trim().length > 0 && daftarHasil}
           </div>
         </div>
 
@@ -733,39 +808,14 @@ export default function MapPage() {
               ref={searchInputRef}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              aria-label="Cari kecamatan atau kelurahan"
-              placeholder="Cari Kelurahan / Kecamatan"
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && searchMatches.length) bukaHasil(searchMatches[0]);
+              }}
+              aria-label="Cari kelurahan, kecamatan, atau titik lokasi"
+              placeholder="Cari Kelurahan / Kecamatan / Titik Lokasi"
             />
           </div>
-          {searchQuery.trim().length > 0 && (
-            <div className="search-results" role="region" aria-label="Hasil pencarian">
-              {searchMatches.length > 0 ? (
-                searchMatches.map((m) => (
-                  <button
-                    key={m.kode}
-                    type="button"
-                    onClick={() => {
-                      setSelectedKode(m.kode);
-                      setSearchQuery("");
-                    }}
-                  >
-                    <div>
-                      <b>{m.kelurahan}</b>
-                      <small>
-                        {m.kecamatan} · #{m.peringkat}
-                      </small>
-                    </div>
-                    <strong>{fmt(m[theme])}</strong>
-                  </button>
-                ))
-              ) : (
-                <div className="search-empty">
-                  Tidak ada kelurahan yang cocok dengan &ldquo;{searchQuery}
-                  &rdquo;.
-                </div>
-              )}
-            </div>
-          )}
+          {searchQuery.trim().length > 0 && daftarHasil}
 
           <div className="map-tabs" role="tablist" aria-label="Mode panel">
             <button
@@ -1336,6 +1386,7 @@ export default function MapPage() {
               onLokasiKlik={mintaLokasi}
               onPetaKlik={petaDiklik}
               fokusRute={fokusRute}
+              sorot={sorot}
               terdekat={{
                 lokasi,
                 akurasiM: akurasi,

@@ -15,6 +15,7 @@ export type Tempat = {
   keterangan: string;
   lat: number;
   lon: number;
+  jenisFasilitas?: string; // puskesmas | rs | klinik | sd | smp | sma_smk
 };
 
 type BerkasJalan = { n: string; c: [number, number] }[];
@@ -53,6 +54,7 @@ export function muatTempat(
           keterangan: f.kelurahan ? `${f.kelurahan}, ${f.kecamatan}` : "Kota Bogor",
           lat: f.lat,
           lon: f.lon,
+          jenisFasilitas: f.jenis,
         });
       }
       for (const j of jalan) {
