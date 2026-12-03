@@ -13,6 +13,7 @@ export type Fasilitas = {
   kecamatan: string;
   lat: number;
   lon: number;
+  kualitas?: string; // baik | terverifikasi | fallback | meragukan
 };
 
 export type FasilitasBerjarak = Fasilitas & {
@@ -40,7 +41,7 @@ export function simbolFasilitas(jenis: string): SimbolTitik {
 
 type FiturTitik = {
   geometry: { type: string; coordinates: [number, number] };
-  properties: { nama?: string; jenis?: string; kelurahan?: string; kecamatan?: string };
+  properties: { nama?: string; jenis?: string; kelurahan?: string; kecamatan?: string; kualitas?: string };
 };
 
 function ambil(url: string, awalan: string): Promise<Fasilitas[]> {
@@ -58,6 +59,7 @@ function ambil(url: string, awalan: string): Promise<Fasilitas[]> {
           jenis: f.properties.jenis ?? "klinik",
           kelurahan: f.properties.kelurahan ?? "",
           kecamatan: f.properties.kecamatan ?? "",
+          kualitas: f.properties.kualitas,
           lon: f.geometry.coordinates[0],
           lat: f.geometry.coordinates[1],
         }))

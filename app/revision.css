@@ -3540,3 +3540,27 @@ html[data-splash="done"] .rb-site-stage {
   flex: 0 0 auto;
   color: var(--green);
 }
+
+/* Panel detail fasilitas memakai kerangka yang sama dengan panel kelurahan;
+   hanya dua hal kecil ini yang khas miliknya. */
+.titik-lencana {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+}
+
+.tautan-sebaris {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  font-weight: 650;
+  color: var(--green);
+  text-decoration: underline;
+}
+
+.compare-add.aktif {
+  color: var(--green);
+  font-weight: 700;
+}

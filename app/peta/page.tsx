@@ -11,6 +11,7 @@ import { SelectAnimasi } from "../components/select";
 import { Header, Icon } from "../components/ui";
 import { districts, kelurahanData } from "../data";
 import { SIMBOL_FASKES, SIMBOL_SEKOLAH } from "../lib/simbol";
+import { jarakLurus } from "../lib/rute";
 import {
   areaJangkauan,
   formatDurasi,
@@ -86,6 +87,13 @@ const OVERLAY_GROUPS: {
   },
 ];
 
+
+// Tidak semua koordinat hasil survei; kolom `kualitas` dibawa dari gpkg.
+const LETAK_TITIK: Record<string, string> = {
+  terverifikasi: "Sudah diverifikasi",
+  meragukan: "Perkiraan, hasil geocode",
+  fallback: "Perkiraan dari kelurahan",
+};
 
 type HasilCari =
   | { tipe: "kelurahan"; id: string; nama: string; ket: string; nilai: string }
@@ -270,6 +278,10 @@ export default function MapPage() {
   const tiketRute = useRef(0);
 
   const [sorot, setSorot] = useState<TitikSorot | null>(null);
+  const [titikAktif, setTitikAktif] = useState<Fasilitas | null>(null);
+  // Mode ukur: titik kedua diklik di peta, jaraknya ditampilkan di panel.
+  const [modeUkur, setModeUkur] = useState(false);
+  const [titikUkur, setTitikUkur] = useState<Titik | null>(null);
 
   // Izin lokasi diminta sekali saat peta dibuka, seperti aplikasi peta pada
   // umumnya, supaya titik biru langsung muncul tanpa menekan tombol apa pun.
@@ -390,6 +402,19 @@ export default function MapPage() {
     if (panel === "akses") void muatGraf().catch(() => {});
   }, [panel]);
 
+  const bukaTitik = useCallback((f: Fasilitas) => {
+    setTitikAktif(f);
+    setSelectedKode(null); // dua panel detail tidak pernah tampil bersamaan
+    setModeUkur(false);
+    setTitikUkur(null);
+  }, []);
+
+  const tutupTitik = useCallback(() => {
+    setTitikAktif(null);
+    setModeUkur(false);
+    setTitikUkur(null);
+  }, []);
+
   const bersihkanRute = useCallback(() => {
     setRute(null);
     setAktif(null);
@@ -509,6 +534,11 @@ export default function MapPage() {
 
   const petaDiklik = useCallback(
     (t: Titik) => {
+      if (modeUkur) {
+        setTitikUkur(t);
+        setModeUkur(false);
+        return;
+      }
       if (pilihUntuk === "tujuan") {
         setTujuan(t);
         setLabelTujuan(`${t.lat.toFixed(5)}, ${t.lon.toFixed(5)}`);
@@ -519,7 +549,7 @@ export default function MapPage() {
       }
       pasangAsal(t, null, true, `${t.lat.toFixed(5)}, ${t.lon.toFixed(5)}`);
     },
-    [pilihUntuk, lokasi, gambarRute, pasangAsal, moda]
+    [modeUkur, pilihUntuk, lokasi, gambarRute, pasangAsal, moda]
   );
 
   const gantiModa = useCallback(
@@ -1368,7 +1398,10 @@ export default function MapPage() {
               selectedKode={selectedKode}
               visibleKodes={visibleKodes}
               showLabels={overlays.labels}
-              onSelect={setSelectedKode}
+              onSelect={(k) => {
+                setSelectedKode(k);
+                if (k) tutupTitik();
+              }}
             />
           ) : (
             <LeafletMap
@@ -1379,12 +1412,16 @@ export default function MapPage() {
               fillOpacity={fillOpacity}
               selectedKode={selectedKode}
               visibleKodes={visibleKodes}
-              onSelect={setSelectedKode}
+              onSelect={(k) => {
+                setSelectedKode(k);
+                if (k) tutupTitik();
+              }}
               onSiap={() => setPetaSiap(true)}
               statusLokasi={statusLokasi}
-              modePilihLokasi={pilihUntuk !== null}
+              modePilihLokasi={pilihUntuk !== null || modeUkur}
               onLokasiKlik={mintaLokasi}
               onPetaKlik={petaDiklik}
+              onTitikKlik={bukaTitik}
               fokusRute={fokusRute}
               sorot={sorot}
               terdekat={{
@@ -1448,6 +1485,116 @@ export default function MapPage() {
             </div>
           )}
         </section>
+
+        {titikAktif && (
+          <aside className="place-panel" aria-label="Detail fasilitas terpilih">
+            <div className="place-cover">
+              <div>
+                <p className="eyebrow">{simbolFasilitas(titikAktif.jenis).label}</p>
+                <h1>{titikAktif.nama}</h1>
+                <span>
+                  {titikAktif.kelurahan
+                    ? `${titikAktif.kelurahan}, ${titikAktif.kecamatan}`
+                    : "Kota Bogor"}
+                </span>
+              </div>
+              <div className="place-cover-kanan">
+                <button
+                  type="button"
+                  className="panel-close"
+                  onClick={tutupTitik}
+                  aria-label="Tutup panel detail fasilitas"
+                >
+                  <Icon name="close" size={15} />
+                </button>
+                <i
+                  className="titik-lencana"
+                  style={{ background: simbolFasilitas(titikAktif.jenis).warna }}
+                  aria-hidden="true"
+                />
+              </div>
+            </div>
+            <div className="place-content">
+              {lokasi ? (
+                <div className="score-lockup">
+                  <strong>{formatJarak(jarakLurus(lokasi, titikAktif))}</strong>
+                  <span>
+                    <b>dari lokasi Anda</b>
+                    <small>Jarak garis lurus, bukan jarak tempuh lewat jalan</small>
+                  </span>
+                </div>
+              ) : (
+                <p className="terdekat-kosong">
+                  Lokasi Anda belum terdeteksi, jadi jaraknya belum dapat dihitung.{" "}
+                  <button type="button" className="tautan-sebaris" onClick={mintaLokasi}>
+                    Aktifkan lokasi
+                  </button>
+                </p>
+              )}
+
+              <div className="place-facts">
+                <div>
+                  <span>Jenis</span>
+                  <b>{simbolFasilitas(titikAktif.jenis).label}</b>
+                </div>
+                <div>
+                  <span>Kelurahan</span>
+                  <b>{titikAktif.kelurahan || "Tidak tercatat"}</b>
+                </div>
+                <div>
+                  <span>Kecamatan</span>
+                  <b>{titikAktif.kecamatan || "Tidak tercatat"}</b>
+                </div>
+                <div>
+                  <span>Letak titik</span>
+                  <b>{LETAK_TITIK[titikAktif.kualitas ?? ""] ?? "Hasil survei"}</b>
+                </div>
+              </div>
+
+              {titikUkur && (
+                <div className="ringkas-rute">
+                  <h3>Jarak ke titik yang Anda pilih</h3>
+                  <p>
+                    <b>{formatJarak(jarakLurus(titikAktif, titikUkur))}</b> garis lurus ·{" "}
+                    {titikUkur.lat.toFixed(5)}, {titikUkur.lon.toFixed(5)}
+                  </p>
+                  <button
+                    type="button"
+                    className="quiet-button"
+                    onClick={() => setTitikUkur(null)}
+                  >
+                    Hapus pengukuran
+                  </button>
+                </div>
+              )}
+
+              <button
+                type="button"
+                className="button full"
+                onClick={() => {
+                  setPanel("akses");
+                  setModeAkses("rute");
+                  setSidebarOpen(true);
+                  setTujuan({ lat: titikAktif.lat, lon: titikAktif.lon });
+                  setLabelTujuan(titikAktif.nama);
+                  setAktif(null);
+                  if (lokasi) void gambarRute({ lat: titikAktif.lat, lon: titikAktif.lon }, moda);
+                }}
+              >
+                <Icon name="route" size={16} /> Rute
+              </button>
+              <button
+                type="button"
+                className={`compare-add ${modeUkur ? "aktif" : ""}`}
+                aria-pressed={modeUkur}
+                onClick={() => setModeUkur((v) => !v)}
+              >
+                <Icon name="compare" />
+                {modeUkur ? "Klik titik di peta..." : "Ukur jarak ke titik lain"}
+              </button>
+            </div>
+          </aside>
+        )}
 
         {selectedPlace && (
           <aside className="place-panel" aria-label="Detail kelurahan terpilih">

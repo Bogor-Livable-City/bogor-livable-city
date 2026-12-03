@@ -9,7 +9,7 @@ import { useEffect, useRef } from "react";
 import type { Feature, FeatureCollection, Geometry, Position } from "geojson";
 import { classify, fmt, shadeHex, type KelurahanProps, type ThemeKey } from "../lib/livability";
 import { badgeHtml, SIMBOL_FASKES, SIMBOL_SEKOLAH, UKURAN_PETA, type SimbolTitik } from "../lib/simbol";
-import { simbolFasilitas, type FasilitasBerjarak } from "../lib/terdekat";
+import { simbolFasilitas, type Fasilitas, type FasilitasBerjarak } from "../lib/terdekat";
 import type { Titik } from "../lib/rute";
 
 export type StatusLokasi = "diam" | "memuat" | "aktif";
@@ -100,6 +100,7 @@ type Props = {
   modePilihLokasi?: boolean;
   onLokasiKlik?: () => void;
   onPetaKlik?: (t: Titik) => void;
+  onTitikKlik?: (f: Fasilitas) => void;
   fokusRute?: number; // dinaikkan pemanggil tiap kali rute perlu dimuat ke layar
   sorot?: TitikSorot | null;
 };
@@ -193,6 +194,7 @@ export default function LeafletMap({
   modePilihLokasi = false,
   onLokasiKlik,
   onPetaKlik,
+  onTitikKlik,
   fokusRute = 0,
   sorot = null,
 }: Props) {
@@ -212,8 +214,8 @@ export default function LeafletMap({
 
   // Dipegang di ref supaya handler Leaflet yang dipasang sekali tetap memanggil
   // callback terbaru tanpa perlu membangun ulang peta.
-  const aksi = useRef({ onLokasiKlik, onPetaKlik, modePilihLokasi });
-  aksi.current = { onLokasiKlik, onPetaKlik, modePilihLokasi };
+  const aksi = useRef({ onLokasiKlik, onPetaKlik, onTitikKlik, modePilihLokasi });
+  aksi.current = { onLokasiKlik, onPetaKlik, onTitikKlik, modePilihLokasi };
 
   const stateOverlays = useRef(overlays);
   stateOverlays.current = overlays;
@@ -651,7 +653,7 @@ export default function LeafletMap({
         existing.addTo(map);
         return;
       }
-      overlayLoading.current[key] ??= buildOverlay(key);
+      overlayLoading.current[key] ??= buildOverlay(key, (f) => aksi.current.onTitikKlik?.(f));
       const layer = await overlayLoading.current[key]!;
       overlayRefs.current[key] = layer;
       if (mapRef.current === map && stateOverlays.current[key]) layer.addTo(map);
@@ -670,23 +672,13 @@ async function fetchJson(name: string) {
 // Tidak semua titik koordinatnya hasil survei. Kolom `kualitas` dibawa dari gpkg
 // (lihat gis/sql/sekolah.sql), dan pembaca perlu tahu titik mana yang letaknya
 // cuma perkiraan supaya tidak menganggap semuanya sama telitinya.
-const CATATAN_LETAK: Record<string, string> = {
-  meragukan: "Letak perkiraan, hasil geocode",
-  fallback: "Letak perkiraan dari kelurahan",
-};
-
-function catatanLetak(kualitas?: string) {
-  const teks = CATATAN_LETAK[kualitas ?? ""];
-  return teks ? `<br/><small>${teks}</small>` : "";
-}
-
 // Satu titik fasilitas = badge ikon di pane "titik", dengan ringkasan saat
 // disorot dan rincian saat diklik.
 function layerTitik(
   fc: FeatureCollection,
   jenis: string,
   s: SimbolTitik,
-  tambahan: (p: Record<string, unknown>) => string
+  onTitik: (f: Fasilitas) => void
 ) {
   const ikon = L.divIcon({
     className: "titik-ikon",
@@ -706,27 +698,40 @@ function layerTitik(
         offset: [0, -UKURAN_PETA / 2],
         className: "rb-tooltip",
       });
-      layer.bindPopup(
-        `<b>${nama}</b><br/>${s.label}${tambahan(p)}<br/><small>${tempat}</small>${catatanLetak(p.kualitas as string)}`
+      // Rinciannya pindah ke panel samping, mengikuti perilaku klik kelurahan,
+      // jadi marker ini tidak lagi membuka popup sendiri.
+      // filter di atas sudah memastikan fiturnya Point, tapi tipe GeoJSON
+      // tetap mencakup GeometryCollection yang tidak punya coordinates.
+      if (f.geometry.type !== "Point") return;
+      const titik = f.geometry.coordinates as [number, number];
+      layer.on("click", () =>
+        onTitik({
+          id: `${jenis}-${titik[0]}-${titik[1]}`,
+          nama: String(p.nama ?? "-"),
+          jenis,
+          kelurahan: String(p.kelurahan ?? ""),
+          kecamatan: String(p.kecamatan ?? ""),
+          kualitas: String(p.kualitas ?? ""),
+          lon: titik[0],
+          lat: titik[1],
+        })
       );
     },
   });
 }
 
-async function buildOverlay(key: OverlayKey): Promise<L.Layer> {
+async function buildOverlay(key: OverlayKey, onTitik: (f: Fasilitas) => void): Promise<L.Layer> {
   switch (key) {
     case "labels":
       return L.layerGroup();
     case "rs":
     case "puskesmas":
     case "klinik":
-      return layerTitik(await fetchJson("faskes"), key, SIMBOL_FASKES[key], (p) => "");
+      return layerTitik(await fetchJson("faskes"), key, SIMBOL_FASKES[key], onTitik);
     case "sd":
     case "smp":
     case "sma_smk":
-      return layerTitik(await fetchJson("sekolah"), key, SIMBOL_SEKOLAH[key], (p) =>
-        p.npsn ? ` · NPSN ${escapeHtml(String(p.npsn))}` : ""
-      );
+return layerTitik(await fetchJson("sekolah"), key, SIMBOL_SEKOLAH[key], onTitik);
     case "jalan": {
       const fc = await fetchJson("jalan");
       return L.geoJSON(fc, {
