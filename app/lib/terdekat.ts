@@ -15,8 +15,15 @@ export type Fasilitas = {
   kualitas?: string; // baik | terverifikasi | fallback | meragukan
 };
 
+const PIN_LOKASI = "M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z";
+
+const SIMBOL_LAIN: Record<string, SimbolTitik> = {
+  jalan: { label: "Nama jalan", warna: "#2563EB", path: PIN_LOKASI },
+  koordinat: { label: "Titik koordinat", warna: "#2563EB", path: PIN_LOKASI },
+};
+
 export function simbolFasilitas(jenis: string): SimbolTitik {
-  return SIMBOL_FASKES[jenis] ?? SIMBOL_SEKOLAH[jenis] ?? SIMBOL_FASKES.klinik;
+  return SIMBOL_FASKES[jenis] ?? SIMBOL_SEKOLAH[jenis] ?? SIMBOL_LAIN[jenis] ?? SIMBOL_FASKES.klinik;
 }
 
 type FiturTitik = {

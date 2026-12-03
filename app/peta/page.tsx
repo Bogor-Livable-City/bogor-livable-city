@@ -84,11 +84,22 @@ const LETAK_TITIK: Record<string, string> = {
   terverifikasi: "Sudah diverifikasi",
   meragukan: "Perkiraan, hasil geocode",
   fallback: "Perkiraan dari kelurahan",
+  jalan: "Data jalan OSM",
+  koordinat: "Koordinat langsung",
 };
 
 type HasilCari =
   | { tipe: "kelurahan"; id: string; nama: string; ket: string; nilai: string }
-  | { tipe: "titik"; id: string; nama: string; ket: string; lat: number; lon: number; jenis?: string };
+  | {
+      tipe: "titik";
+      id: string;
+      nama: string;
+      ket: string;
+      lat: number;
+      lon: number;
+      jenis?: string;
+      fasilitas: Fasilitas;
+    };
 
 /** Titik wakil sebuah poligon: rata-rata cincin luarnya, cukup untuk sasaran pencarian. */
 function pusatFitur(geom: Geometry): [number, number] {
@@ -314,6 +325,7 @@ export default function MapPage() {
   const bukaTitik = useCallback((f: Fasilitas) => {
     setTitikAktif(f);
     setSelectedKode(null); // dua panel detail tidak pernah tampil bersamaan
+    setSorot(null);
     setModeUkur(false);
     setTitikUkur(null);
     setRute(null);
@@ -323,6 +335,7 @@ export default function MapPage() {
 
   const tutupTitik = useCallback(() => {
     setTitikAktif(null);
+    setSorot(null);
     setModeUkur(false);
     setTitikUkur(null);
     bersihkanRute();
@@ -437,21 +450,36 @@ export default function MapPage() {
         lat: t.lat,
         lon: t.lon,
         jenis: t.jenisFasilitas,
+        fasilitas: t.fasilitas ?? {
+          id: t.id,
+          nama: t.nama,
+          jenis: t.jenisFasilitas ?? t.jenis,
+          kelurahan: "",
+          kecamatan: "",
+          lat: t.lat,
+          lon: t.lon,
+          kualitas: t.jenis,
+        },
       }));
     return [...wilayah, ...titik].slice(0, 10);
   }, [searchQuery, theme, tempatIdx, lokasi]);
 
-  /** Buka hasil pencarian: kelurahan dipilih, titik disorot dan dizoom. */
-  const bukaHasil = useCallback((h: HasilCari) => {
-    setSearchQuery("");
-    if (h.tipe === "kelurahan") {
-      setSorot(null);
-      setSelectedKode(h.id);
-      return;
-    }
-    setSelectedKode(null);
-    setSorot({ lat: h.lat, lon: h.lon, nama: h.nama, keterangan: h.ket, jenis: h.jenis });
-  }, []);
+  /** Buka hasil pencarian: kelurahan atau titik langsung membuka panel detail kanan. */
+  const bukaHasil = useCallback(
+    (h: HasilCari) => {
+      setSearchQuery("");
+      setSidebarOpen(false);
+      if (h.tipe === "kelurahan") {
+        tutupTitik();
+        setSelectedKode(h.id);
+        return;
+      }
+      setViewMode("2d");
+      bukaTitik(h.fasilitas);
+      setSorot({ lat: h.lat, lon: h.lon, nama: h.nama, keterangan: h.ket, jenis: h.jenis });
+    },
+    [bukaTitik, tutupTitik]
+  );
 
   const daftarHasil = (
     <div className="search-results" role="listbox" aria-label="Hasil pencarian">
@@ -471,6 +499,8 @@ export default function MapPage() {
             {h.tipe === "kelurahan" ? <strong>{h.nilai}</strong> : <Icon name="pin" size={14} />}
           </button>
         ))
+      ) : searchQuery.trim().length >= 2 && tempatIdx === null ? (
+        <div className="search-empty">Memuat daftar lokasi...</div>
       ) : (
         <div className="search-empty">
           Tidak ada kelurahan, kecamatan, atau titik lokasi yang cocok dengan &ldquo;
@@ -548,9 +578,13 @@ export default function MapPage() {
   const applyFilterSelection = () => {
     if (filterKelurahan !== "Semua kelurahan") {
       const target = kelurahanData.find((k) => k.kelurahan === filterKelurahan);
-      if (target) setSelectedKode(target.kode);
+      if (target) {
+        tutupTitik();
+        setSelectedKode(target.kode);
+      }
     } else if (visibleKodes && visibleKodes.size > 0) {
       const firstKode = Array.from(visibleKodes)[0];
+      tutupTitik();
       setSelectedKode(firstKode);
     }
   };
@@ -1015,11 +1049,6 @@ export default function MapPage() {
                 >
                   <Icon name="close" size={15} />
                 </button>
-                <i
-                  className="titik-lencana"
-                  style={{ background: simbolFasilitas(titikAktif.jenis).warna }}
-                  aria-hidden="true"
-                />
               </div>
             </div>
             <div className="place-content">

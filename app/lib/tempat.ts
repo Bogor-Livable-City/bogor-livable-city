@@ -5,7 +5,7 @@
 // jalan, fasilitas, kelurahan, dan kecamatan di Kota Bogor, bukan alamat
 // bernomor rumah.
 
-import { muatFasilitas } from "./terdekat";
+import { muatFasilitas, type Fasilitas } from "./terdekat";
 import { jarakLurus, type Titik } from "./rute";
 
 export type Tempat = {
@@ -16,6 +16,7 @@ export type Tempat = {
   lat: number;
   lon: number;
   jenisFasilitas?: string; // puskesmas | rs | klinik | sd | smp | sma_smk
+  fasilitas?: Fasilitas;
 };
 
 type BerkasJalan = { n: string; c: [number, number] }[];
@@ -55,6 +56,7 @@ export function muatTempat(
           lat: f.lat,
           lon: f.lon,
           jenisFasilitas: f.jenis,
+          fasilitas: f,
         });
       }
       for (const j of jalan) {

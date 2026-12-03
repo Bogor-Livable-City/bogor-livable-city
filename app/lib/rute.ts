@@ -36,9 +36,9 @@ const KECEPATAN_MOBIL: Record<string, number> = {
 };
 
 const ATURAN: Record<Moda, { larang: string[]; kecepatan: number | null; patuhSatuArah: boolean }> = {
-  // Pejalan kaki tidak terikat arah jalan, dan tidak boleh masuk jalan bebas hambatan.
-  kaki: { larang: ["motorway", "trunk"], kecepatan: 4.5, patuhSatuArah: false },
-  sepeda: { larang: ["motorway", "trunk", "steps"], kecepatan: 12, patuhSatuArah: true },
+  // Di OSM Indonesia, "trunk" adalah jalan nasional/arteri kota (Pajajaran, Sholeh Iskandar), bukan tol.
+  kaki: { larang: ["motorway"], kecepatan: 4.5, patuhSatuArah: false },
+  sepeda: { larang: ["motorway", "steps"], kecepatan: 12, patuhSatuArah: true },
   mobil: { larang: ["path", "footway", "steps", "pedestrian", "track"], kecepatan: null, patuhSatuArah: true },
 };
 
@@ -153,12 +153,12 @@ function jaringan(g: Graf, moda: Moda): Jaringan {
   return hasil;
 }
 
-/** Simpul jaringan terdekat dari sebuah titik, lewat indeks kisi. */
-function simpulTerdekat(g: Graf, j: Jaringan, t: Titik): { simpul: number; sisaM: number } {
-  let terbaik = -1;
-  let kuadratTerbaik = Infinity;
+/** Kandidat simpul terdekat lewat indeks kisi agar tidak terjebak di lajur satu arah atau batas sel. */
+function simpulSekitar(g: Graf, j: Jaringan, t: Titik): { simpul: number; sisaM: number }[] {
+  const kandidat: { simpul: number; d2: number }[] = [];
   const kosLat = Math.cos((t.lat * Math.PI) / 180);
-  for (let cincin = 0; cincin <= 12 && terbaik < 0; cincin++) {
+  let batasCincin = 12;
+  for (let cincin = 0; cincin <= batasCincin; cincin++) {
     for (let dx = -cincin; dx <= cincin; dx++) {
       for (let dy = -cincin; dy <= cincin; dy++) {
         // Hanya tepi cincin yang baru; bagian dalamnya sudah diperiksa.
@@ -169,17 +169,24 @@ function simpulTerdekat(g: Graf, j: Jaringan, t: Titik): { simpul: number; sisaM
           if (!j.adaRuas[i]) continue;
           const ex = (g.lon[i] - t.lon) * kosLat;
           const ey = g.lat[i] - t.lat;
-          const d = ex * ex + ey * ey;
-          if (d < kuadratTerbaik) {
-            kuadratTerbaik = d;
-            terbaik = i;
-          }
+          kandidat.push({ simpul: i, d2: ex * ex + ey * ey });
         }
       }
     }
+    // Periksa satu cincin lagi setelah ketemu agar simpul terdekat di sel tetangga tidak terlewat.
+    if (kandidat.length > 0 && batasCincin === 12) batasCincin = Math.min(12, cincin + 1);
   }
-  if (terbaik < 0) return { simpul: -1, sisaM: 0 };
-  return { simpul: terbaik, sisaM: jarakLurus(t, { lat: g.lat[terbaik], lon: g.lon[terbaik] }) };
+  if (kandidat.length === 0) return [];
+  kandidat.sort((a, b) => a.d2 - b.d2);
+  const hasil: { simpul: number; sisaM: number }[] = [];
+  const minM = jarakLurus(t, { lat: g.lat[kandidat[0].simpul], lon: g.lon[kandidat[0].simpul] });
+  for (let idx = 0; idx < kandidat.length && hasil.length < 32; idx++) {
+    const s = kandidat[idx].simpul;
+    const sisaM = idx === 0 ? minM : jarakLurus(t, { lat: g.lat[s], lon: g.lon[s] });
+    if (idx > 0 && sisaM > minM + 80) break;
+    hasil.push({ simpul: s, sisaM });
+  }
+  return hasil;
 }
 
 /** Antrean prioritas biner seadanya; cukup untuk graf sebesar ini. */
@@ -252,8 +259,8 @@ export async function hitungJangkauan(
 ): Promise<Jangkauan | null> {
   const g = await muatGraf();
   const j = jaringan(g, moda);
-  const { simpul: simpulAsal, sisaM: sisaAwalM } = simpulTerdekat(g, j, asal);
-  if (simpulAsal < 0) return null;
+  const awalKandidat = simpulSekitar(g, j, asal);
+  if (awalKandidat.length === 0) return null;
 
   const n = g.lon.length;
   const jarak = new Float64Array(n).fill(Infinity);
@@ -261,20 +268,24 @@ export async function hitungJangkauan(
   const sebelum = new Int32Array(n).fill(-1);
   const selesai = new Uint8Array(n);
   const antre = new Antrean();
-  jarak[simpulAsal] = 0;
-  waktu[simpulAsal] = 0;
-  antre.dorong(simpulAsal, 0);
+  const msAkses = (ATURAN[moda].kecepatan ?? 20) / 3.6;
+  for (const { simpul, sisaM } of awalKandidat) {
+    if (sisaM < jarak[simpul] && sisaM <= batasM) {
+      jarak[simpul] = sisaM;
+      waktu[simpul] = sisaM / msAkses;
+      antre.dorong(simpul, sisaM);
+    }
+  }
 
-  const sisa = Math.max(0, batasM - sisaAwalM);
   while (!antre.kosong) {
     const u = antre.ambil();
     if (selesai[u]) continue;
     selesai[u] = 1;
-    if (jarak[u] > sisa) break; // di luar batas jangkauan, sisanya pasti lebih jauh
+    if (jarak[u] > batasM) break; // di luar batas jangkauan, sisanya pasti lebih jauh
     for (let p = j.awal[u]; p < j.awal[u + 1]; p++) {
       const v = j.tujuan[p];
       const baru = jarak[u] + j.meter[p];
-      if (baru < jarak[v] && baru <= sisa) {
+      if (baru < jarak[v] && baru <= batasM) {
         jarak[v] = baru;
         waktu[v] = waktu[u] + j.detik[p];
         sebelum[v] = u;
@@ -282,44 +293,36 @@ export async function hitungJangkauan(
       }
     }
   }
+  const { simpul: simpulAsal, sisaM: sisaAwalM } = awalKandidat[0];
   return { g, j, moda, asal, simpulAsal, sisaAwalM, jarak, waktu, sebelum, batasM };
 }
 
 
 /** Geometri, jarak, dan durasi rute dari asal ke satu tujuan. */
 export function jalurKe(jk: Jangkauan, tujuan: Titik): HasilRute | null {
-  const { simpul, sisaM } = simpulTerdekat(jk.g, jk.j, tujuan);
-  if (simpul < 0 || !isFinite(jk.jarak[simpul])) return null;
-
-  const urut: number[] = [];
-  for (let s = simpul; s !== -1; s = jk.sebelum[s]) urut.push(s);
-  urut.reverse();
-  if (urut[0] !== jk.simpulAsal) return null;
-
-  let jarakM = 0;
-  let durasiDetik = 0;
-  for (let i = 1; i < urut.length; i++) {
-    const u = urut[i - 1];
-    const v = urut[i];
-    for (let p = jk.j.awal[u]; p < jk.j.awal[u + 1]; p++) {
-      if (jk.j.tujuan[p] === v) {
-        jarakM += jk.j.meter[p];
-        durasiDetik += jk.j.detik[p];
-        break;
-      }
+  const kandidat = simpulSekitar(jk.g, jk.j, tujuan);
+  let terbaik: { simpul: number; sisaM: number; totalM: number } | null = null;
+  for (const c of kandidat) {
+    const totalM = jk.jarak[c.simpul] + c.sisaM;
+    if (isFinite(totalM) && (!terbaik || totalM < terbaik.totalM)) {
+      terbaik = { ...c, totalM };
     }
   }
+  if (!terbaik) return null;
+
+  const urut: number[] = [];
+  for (let s = terbaik.simpul; s !== -1; s = jk.sebelum[s]) urut.push(s);
+  urut.reverse();
+
   // Penggal dari titik asli ke jalan terdekat ikut dihitung agar angkanya tidak
   // lebih kecil daripada kenyataan; kecepatannya memakai kecepatan moda.
-  const kmh = ATURAN[jk.moda].kecepatan ?? 20;
-  const sisaTotal = jk.sisaAwalM + sisaM;
+  const msAkses = (ATURAN[jk.moda].kecepatan ?? 20) / 3.6;
   return {
     // Garisnya berhenti di jalan, tidak ditarik lurus sampai titik klik:
     // penggal itu memotong bangunan dan membuat rute tampak tidak ikut jalan.
-    // Jaraknya tetap menghitung penggal tersebut, lihat sisaTotal di bawah.
     titik: urut.map((i) => [jk.g.lat[i], jk.g.lon[i]] as [number, number]),
-    jarakM: jarakM + sisaTotal,
-    durasiDetik: durasiDetik + sisaTotal / (kmh / 3.6),
+    jarakM: terbaik.totalM,
+    durasiDetik: jk.waktu[terbaik.simpul] + terbaik.sisaM / msAkses,
   };
 }
 

@@ -1554,6 +1554,10 @@ html[data-splash="done"] .rb-site-stage {
   border-top: 0;
   padding-top: 0;
 }
+.score-lockup > strong {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
 
 /* Label kecamatan di peta SVG beranda dan dashboard. */
 .kec-label {
@@ -3534,15 +3538,6 @@ html[data-splash="done"] .rb-site-stage {
 .search-results button > svg {
   flex: 0 0 auto;
   color: var(--green);
-}
-
-/* Panel detail fasilitas memakai kerangka yang sama dengan panel kelurahan;
-   hanya dua hal kecil ini yang khas miliknya. */
-.titik-lencana {
-  display: block;
-  width: 16px;
-  height: 16px;
-  border-radius: 4px;
 }
 
 .tautan-sebaris {

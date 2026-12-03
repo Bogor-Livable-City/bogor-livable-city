@@ -21,8 +21,8 @@ BERKAS = os.path.join(os.path.dirname(__file__), "..", "public", "data", "rute.j
 
 # Harus sama dengan ATURAN pada app/lib/rute.ts
 LARANG = {
-    "kaki": {"motorway", "trunk"},
-    "sepeda": {"motorway", "trunk", "steps"},
+    "kaki": {"motorway"},
+    "sepeda": {"motorway", "steps"},
     "mobil": {"path", "footway", "steps", "pedestrian", "track"},
 }
 PATUH_SATU_ARAH = {"kaki": False, "sepeda": True, "mobil": True}
