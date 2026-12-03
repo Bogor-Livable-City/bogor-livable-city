@@ -9,7 +9,7 @@ import { useEffect, useRef } from "react";
 import type { Feature, FeatureCollection, Geometry, Position } from "geojson";
 import { classify, fmt, shadeHex, type KelurahanProps, type ThemeKey } from "../lib/livability";
 import { badgeHtml, SIMBOL_FASKES, SIMBOL_SEKOLAH, UKURAN_PETA, type SimbolTitik } from "../lib/simbol";
-import { simbolFasilitas, type Fasilitas, type FasilitasBerjarak } from "../lib/terdekat";
+import { simbolFasilitas, type Fasilitas } from "../lib/terdekat";
 import type { Titik } from "../lib/rute";
 
 export type StatusLokasi = "diam" | "memuat" | "aktif";
@@ -30,13 +30,12 @@ const BIRU_LOKASI = "#2877DF";
 export type DataTerdekat = {
   lokasi: Titik | null;
   akurasiM: number | null;
-  area: [number, number][][]; // poligon jangkauan jaringan jalan, bukan lingkaran
-  daftar: FasilitasBerjarak[];
+  radiusM: number | null; // lingkaran garis lurus; null berarti tidak digambar
+  daftar: Fasilitas[];
   aktif: string | null;
   rute: [number, number][] | null;
-  tujuan: Titik | null;
-  labelTujuan: string | null;
-  onPilih: (id: string) => void;
+  tandaB: Titik | null; // titik kedua saat mengukur jarak
+  onPilih: (f: Fasilitas) => void;
 };
 
 export type OverlayKey =
@@ -395,17 +394,19 @@ export default function LeafletMap({
     if (!map || !grup) return;
     grup.clearLayers();
     if (!terdekat) return;
-    const { lokasi, akurasiM, area, daftar, aktif, rute, tujuan, labelTujuan, onPilih } = terdekat;
+    const { lokasi, akurasiM, radiusM, daftar, aktif, rute, tandaB, onPilih } = terdekat;
 
-    // Area jangkauan digambar paling bawah supaya tidak menutupi apa pun.
-    for (const cincin of area) {
-      L.polygon(cincin, {
+    // Lingkaran radius hanya muncul setelah pengguna memilih jaraknya pada
+    // lapisan Fasilitas Terdekat, bukan begitu lokasinya terdeteksi.
+    if (lokasi && radiusM) {
+      L.circle([lokasi.lat, lokasi.lon], {
         pane: "rute",
+        radius: radiusM,
         color: BIRU_LOKASI,
-        weight: 1.8,
-        opacity: 0.75,
+        weight: 1.6,
+        dashArray: "6 6",
         fillColor: BIRU_LOKASI,
-        fillOpacity: 0.12,
+        fillOpacity: 0.08,
       }).addTo(grup);
     }
 
@@ -434,17 +435,17 @@ export default function LeafletMap({
         pane: "titik",
         icon: L.divIcon({
           className: "titik-saya",
-          html: tujuan ? '<span class="huruf">A</span>' : "<span></span>",
+          html: "<span></span>",
           iconSize: [18, 18],
         }),
         keyboard: false,
       })
-        .bindTooltip(tujuan ? "Titik awal" : "Lokasi Anda", { direction: "top", className: "rb-tooltip" })
+        .bindTooltip("Lokasi Anda", { direction: "top", className: "rb-tooltip" })
         .addTo(grup);
     }
 
-    if (tujuan) {
-      L.marker([tujuan.lat, tujuan.lon], {
+    if (tandaB) {
+      L.marker([tandaB.lat, tandaB.lon], {
         pane: "titik",
         icon: L.divIcon({
           className: "titik-tujuan",
@@ -453,7 +454,7 @@ export default function LeafletMap({
         }),
         keyboard: false,
       })
-        .bindTooltip(labelTujuan || "Tujuan", { direction: "top", className: "rb-tooltip" })
+        .bindTooltip("Titik pengukuran", { direction: "top", className: "rb-tooltip" })
         .addTo(grup);
     }
 
@@ -469,7 +470,7 @@ export default function LeafletMap({
         }),
         title: f.nama,
       });
-      m.on("click", () => onPilih(f.id));
+      m.on("click", () => onPilih(f));
       m.addTo(grup);
     }
   }, [terdekat]);
@@ -511,7 +512,7 @@ export default function LeafletMap({
     if (terdekat.rute?.length) for (const t of terdekat.rute) batas.extend(t);
     else {
       if (terdekat.lokasi) batas.extend([terdekat.lokasi.lat, terdekat.lokasi.lon]);
-      if (terdekat.tujuan) batas.extend([terdekat.tujuan.lat, terdekat.tujuan.lon]);
+      if (terdekat.tandaB) batas.extend([terdekat.tandaB.lat, terdekat.tandaB.lon]);
     }
     // Padding kiri lebih besar karena sidebar menutupi bagian itu.
     if (batas.isValid()) {

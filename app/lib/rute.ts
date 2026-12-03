@@ -285,22 +285,6 @@ export async function hitungJangkauan(
   return { g, j, moda, asal, simpulAsal, sisaAwalM, jarak, waktu, sebelum, batasM };
 }
 
-/**
- * Jarak tempuh dari asal ke sebuah titik tujuan, memakai hasil Dijkstra yang
- * sudah ada. Mengembalikan null bila tujuan di luar jangkauan.
- */
-export function jarakTempuh(
-  jk: Jangkauan,
-  tujuan: Titik
-): { jarakM: number; durasiDetik: number } | null {
-  const { simpul, sisaM } = simpulTerdekat(jk.g, jk.j, tujuan);
-  if (simpul < 0 || !isFinite(jk.jarak[simpul])) return null;
-  const jarakM = jk.sisaAwalM + jk.jarak[simpul] + sisaM;
-  if (jarakM > jk.batasM) return null;
-  const kmh = ATURAN[jk.moda].kecepatan ?? 20;
-  const sisaTotal = jk.sisaAwalM + sisaM;
-  return { jarakM, durasiDetik: jk.waktu[simpul] + sisaTotal / (kmh / 3.6) };
-}
 
 /** Geometri, jarak, dan durasi rute dari asal ke satu tujuan. */
 export function jalurKe(jk: Jangkauan, tujuan: Titik): HasilRute | null {
@@ -330,74 +314,15 @@ export function jalurKe(jk: Jangkauan, tujuan: Titik): HasilRute | null {
   const kmh = ATURAN[jk.moda].kecepatan ?? 20;
   const sisaTotal = jk.sisaAwalM + sisaM;
   return {
-    titik: [
-      [jk.asal.lat, jk.asal.lon],
-      ...urut.map((i) => [jk.g.lat[i], jk.g.lon[i]] as [number, number]),
-      [tujuan.lat, tujuan.lon],
-    ],
+    // Garisnya berhenti di jalan, tidak ditarik lurus sampai titik klik:
+    // penggal itu memotong bangunan dan membuat rute tampak tidak ikut jalan.
+    // Jaraknya tetap menghitung penggal tersebut, lihat sisaTotal di bawah.
+    titik: urut.map((i) => [jk.g.lat[i], jk.g.lon[i]] as [number, number]),
     jarakM: jarakM + sisaTotal,
     durasiDetik: durasiDetik + sisaTotal / (kmh / 3.6),
   };
 }
 
-/**
- * Area jangkauan: poligon yang menutupi jalan yang benar-benar terjangkau
- * dalam batas jarak. Simpul terjangkau dirasterkan ke kisi, sel yang terisi
- * dilebarkan satu langkah supaya koridor jalan menyatu jadi bidang, lalu tepi
- * bidangnya ditelusuri jadi cincin. Bukan lingkaran, dan bentuknya mengikuti
- * jalan yang ada.
- */
-export function areaJangkauan(jk: Jangkauan): [number, number][][] {
-  const sisa = Math.max(0, jk.batasM - jk.sisaAwalM);
-  if (!isFinite(sisa) || sisa <= 0) return [];
-  // Sel diskalakan terhadap batas: cukup halus untuk 1 km, tidak terlalu berat untuk 10 km.
-  const selM = Math.min(220, Math.max(45, sisa / 45));
-  const derajatLat = selM / 111320;
-  const derajatLon = selM / (111320 * Math.cos((jk.asal.lat * Math.PI) / 180));
-
-  const terisi = new Set<number>();
-  const KOLOM = 100000;
-  for (let i = 0; i < jk.jarak.length; i++) {
-    if (!isFinite(jk.jarak[i]) || jk.jarak[i] > sisa) continue;
-    const cx = Math.round((jk.g.lon[i] - jk.asal.lon) / derajatLon);
-    const cy = Math.round((jk.g.lat[i] - jk.asal.lat) / derajatLat);
-    for (let dx = -1; dx <= 1; dx++) {
-      for (let dy = -1; dy <= 1; dy++) terisi.add((cx + dx) * KOLOM + (cy + dy));
-    }
-  }
-  if (terisi.size < 4) return [];
-
-  // Tepi sel yang tetangganya kosong, berlawanan arah jarum jam (isi di kiri).
-  const tepi = new Map<string, [number, number]>();
-  const simpulKe = (x: number, y: number) => `${x},${y}`;
-  for (const sel of terisi) {
-    const cx = Math.round(sel / KOLOM);
-    const cy = sel - cx * KOLOM;
-    if (!terisi.has((cx) * KOLOM + (cy - 1))) tepi.set(simpulKe(cx, cy), [cx + 1, cy]);
-    if (!terisi.has((cx + 1) * KOLOM + cy)) tepi.set(simpulKe(cx + 1, cy), [cx + 1, cy + 1]);
-    if (!terisi.has((cx) * KOLOM + (cy + 1))) tepi.set(simpulKe(cx + 1, cy + 1), [cx, cy + 1]);
-    if (!terisi.has((cx - 1) * KOLOM + cy)) tepi.set(simpulKe(cx, cy + 1), [cx, cy]);
-  }
-
-  const cincin: [number, number][][] = [];
-  while (tepi.size) {
-    const mulai = tepi.keys().next().value as string;
-    const jalur: [number, number][] = [];
-    let kini = mulai;
-    for (let langkah = 0; langkah < 200000; langkah++) {
-      const lanjut = tepi.get(kini);
-      if (!lanjut) break;
-      tepi.delete(kini);
-      const [x, y] = lanjut;
-      jalur.push([jk.asal.lat + y * derajatLat, jk.asal.lon + x * derajatLon]);
-      kini = simpulKe(x, y);
-      if (kini === mulai) break;
-    }
-    if (jalur.length > 6) cincin.push(jalur);
-  }
-  // Cincin terbesar dulu, supaya Leaflet menggambar lubang di atas bidang luar.
-  return cincin.sort((a, b) => b.length - a.length).slice(0, 6);
-}
 
 /** Rute langsung antara dua titik bebas. */
 export async function cariRute(dari: Titik, ke: Titik, moda: Moda): Promise<HasilRute | null> {

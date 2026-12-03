@@ -2991,11 +2991,6 @@ html[data-splash="done"] .rb-site-stage {
    ketiganya terbaca sebagai satu panel yang sama.
    =================================================================== */
 
-/* Tab ketiga; sebelumnya kolomnya dipatok dua di globals.css. */
-.map-tabs {
-  grid-template-columns: 1fr 1fr 1fr;
-}
-
 .panel-terdekat {
   padding-top: 18px;
 }
@@ -3563,4 +3558,34 @@ html[data-splash="done"] .rb-site-stage {
 .compare-add.aktif {
   color: var(--green);
   font-weight: 700;
+}
+
+/* Pilihan radius di bawah toggle Fasilitas Terdekat. */
+.radius-terdekat {
+  padding: 10px 0 4px;
+}
+
+.radius-terdekat .segmen {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.radius-terdekat p {
+  margin: 9px 0 0;
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.radius-terdekat p b {
+  color: var(--ink);
+}
+
+/* Tombol kedua di panel detail: sewarna krem supaya Rute tetap utama. */
+.place-content .button-cream.aktif {
+  border-color: var(--green);
+  background: #fff;
+}
+
+.place-content .segmen {
+  margin-bottom: 4px;
 }
