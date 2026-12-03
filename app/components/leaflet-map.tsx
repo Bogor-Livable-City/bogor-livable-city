@@ -21,10 +21,12 @@ const BIRU_LOKASI = "#2877DF";
 export type DataTerdekat = {
   lokasi: Titik | null;
   akurasiM: number | null;
-  radiusM: number;
+  area: [number, number][][]; // poligon jangkauan jaringan jalan, bukan lingkaran
   daftar: FasilitasBerjarak[];
   aktif: string | null;
   rute: [number, number][] | null;
+  tujuan: Titik | null;
+  labelTujuan: string | null;
   onPilih: (id: string) => void;
 };
 
@@ -89,6 +91,7 @@ type Props = {
   modePilihLokasi?: boolean;
   onLokasiKlik?: () => void;
   onPetaKlik?: (t: Titik) => void;
+  fokusRute?: number; // dinaikkan pemanggil tiap kali rute perlu dimuat ke layar
 };
 
 const BASEMAPS: Record<
@@ -180,6 +183,7 @@ export default function LeafletMap({
   modePilihLokasi = false,
   onLokasiKlik,
   onPetaKlik,
+  fokusRute = 0,
 }: Props) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -376,43 +380,65 @@ export default function LeafletMap({
     if (!map || !grup) return;
     grup.clearLayers();
     if (!terdekat) return;
-    const { lokasi, akurasiM, radiusM, daftar, aktif, rute, onPilih } = terdekat;
+    const { lokasi, akurasiM, area, daftar, aktif, rute, tujuan, labelTujuan, onPilih } = terdekat;
+
+    // Area jangkauan digambar paling bawah supaya tidak menutupi apa pun.
+    for (const cincin of area) {
+      L.polygon(cincin, {
+        pane: "rute",
+        color: BIRU_LOKASI,
+        weight: 1.8,
+        opacity: 0.75,
+        fillColor: BIRU_LOKASI,
+        fillOpacity: 0.12,
+      }).addTo(grup);
+    }
 
     if (rute && rute.length > 1) {
       // Garis putih di bawah supaya rute tetap terbaca di atas basemap mana pun.
-      L.polyline(rute, { pane: "rute", color: "#ffffff", weight: 8, opacity: 0.9 }).addTo(grup);
-      L.polyline(rute, { pane: "rute", color: BIRU_LOKASI, weight: 4.5, opacity: 1 }).addTo(grup);
+      L.polyline(rute, {
+        pane: "rute", color: "#ffffff", weight: 8, opacity: 0.9,
+        lineCap: "round", lineJoin: "round",
+      }).addTo(grup);
+      L.polyline(rute, {
+        pane: "rute", color: BIRU_LOKASI, weight: 4.5, opacity: 1,
+        lineCap: "round", lineJoin: "round",
+      }).addTo(grup);
     }
 
     if (lokasi) {
       const pusat: L.LatLngExpression = [lokasi.lat, lokasi.lon];
-      L.circle(pusat, {
-        pane: "rute",
-        radius: radiusM,
-        color: BIRU_LOKASI,
-        weight: 1.4,
-        dashArray: "6 6",
-        fillColor: BIRU_LOKASI,
-        fillOpacity: 0.09,
-      }).addTo(grup);
       if (akurasiM && akurasiM > 15) {
-        // Lingkaran akurasi GPS dibedakan: tanpa garis putus dan jauh lebih pudar.
+        // Lingkaran akurasi GPS dibedakan dari area jangkauan: utuh, bukan poligon.
         L.circle(pusat, {
-          pane: "rute",
-          radius: akurasiM,
-          color: BIRU_LOKASI,
-          weight: 1,
-          opacity: 0.45,
-          fillColor: BIRU_LOKASI,
-          fillOpacity: 0.16,
+          pane: "rute", radius: akurasiM, color: BIRU_LOKASI, weight: 1,
+          opacity: 0.5, dashArray: "3 4", fillColor: BIRU_LOKASI, fillOpacity: 0.1,
         }).addTo(grup);
       }
       L.marker(pusat, {
         pane: "titik",
-        icon: L.divIcon({ className: "titik-saya", html: "<span></span>", iconSize: [18, 18] }),
+        icon: L.divIcon({
+          className: "titik-saya",
+          html: tujuan ? '<span class="huruf">A</span>' : "<span></span>",
+          iconSize: [18, 18],
+        }),
         keyboard: false,
       })
-        .bindTooltip("Lokasi Anda", { direction: "top", className: "rb-tooltip" })
+        .bindTooltip(tujuan ? "Titik awal" : "Lokasi Anda", { direction: "top", className: "rb-tooltip" })
+        .addTo(grup);
+    }
+
+    if (tujuan) {
+      L.marker([tujuan.lat, tujuan.lon], {
+        pane: "titik",
+        icon: L.divIcon({
+          className: "titik-tujuan",
+          html: '<span class="huruf">B</span>',
+          iconSize: [18, 18],
+        }),
+        keyboard: false,
+      })
+        .bindTooltip(labelTujuan || "Tujuan", { direction: "top", className: "rb-tooltip" })
         .addTo(grup);
     }
 
@@ -432,6 +458,24 @@ export default function LeafletMap({
       m.addTo(grup);
     }
   }, [terdekat]);
+
+  // ---- Muat rute ke layar atas permintaan pemanggil ------------------------
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !fokusRute || !terdekat) return;
+    const batas = L.latLngBounds([]);
+    if (terdekat.rute?.length) for (const t of terdekat.rute) batas.extend(t);
+    else {
+      if (terdekat.lokasi) batas.extend([terdekat.lokasi.lat, terdekat.lokasi.lon]);
+      if (terdekat.tujuan) batas.extend([terdekat.tujuan.lat, terdekat.tujuan.lon]);
+    }
+    // Padding kiri lebih besar karena sidebar menutupi bagian itu.
+    if (batas.isValid()) {
+      map.flyToBounds(batas, { paddingTopLeft: [70, 60], paddingBottomRight: [60, 60], maxZoom: 16, duration: 0.7 });
+    }
+    // Hanya penanda fokusRute yang boleh memicu; isi terdekat berubah terlalu sering.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fokusRute]);
 
   // ---- Basemap switcher (Terang / Satelit / Jalan OSM) ---------------------
   useEffect(() => {

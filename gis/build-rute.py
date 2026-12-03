@@ -22,6 +22,7 @@ SUMBER_BAWAAN = (
     r"\hasil_prototipe\data_input\jalan_osm_bogor.geojson"
 )
 KELUARAN = os.path.join(os.path.dirname(__file__), "..", "public", "data", "rute.json")
+KELUARAN_TEMPAT = os.path.join(os.path.dirname(__file__), "..", "public", "data", "tempat.json")
 
 # Kelas jalan yang disimpan. Urutannya jadi indeks pada berkas keluaran, dan
 # app/lib/rute.ts membaca nama-nama ini untuk menentukan moda dan kecepatan.
@@ -120,12 +121,35 @@ def jarak_m(lon1, lat1, lon2, lat2):
     return 2 * R * math.asin(math.sqrt(a))
 
 
+def tulis_tempat(fitur, path):
+    """Nama jalan OSM jadi bahan pencarian tempat; satu koordinat wakil per nama."""
+    wakil = {}
+    for f in fitur:
+        n = (f["properties"].get("name") or "").strip()
+        if not n or f["geometry"]["type"] != "LineString":
+            continue
+        if n not in wakil:
+            c = f["geometry"]["coordinates"]
+            t = c[len(c) // 2]
+            wakil[n] = [round(t[0], 5), round(t[1], 5)]
+    isi = [{"n": n, "c": wakil[n]} for n in sorted(wakil)]
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(isi, f, separators=(",", ":"), ensure_ascii=False)
+    return isi
+
+
 def main():
     sumber = sys.argv[1] if len(sys.argv) > 1 else SUMBER_BAWAAN
     if not os.path.exists(sumber):
         sys.exit("Berkas sumber tidak ditemukan: %s" % sumber)
 
-    lon, lat, ruas = bangun(muat(sumber))
+    fitur = muat(sumber)
+    tempat = tulis_tempat(fitur, KELUARAN_TEMPAT)
+    assert len(tempat) > 500, "nama jalan terlalu sedikit: %d" % len(tempat)
+    assert all(106.5 < t["c"][0] < 107.1 and -6.9 < t["c"][1] < -6.3 for t in tempat), "ada koordinat di luar Bogor"
+    print("nama jalan    :", len(tempat), "(%.0f KB)" % (os.path.getsize(KELUARAN_TEMPAT) / 1024))
+
+    lon, lat, ruas = bangun(fitur)
     besar = komponen_terbesar(len(lon), ruas)
     pangsa = len(besar) / len(lon)
 

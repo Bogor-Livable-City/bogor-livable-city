@@ -3,7 +3,7 @@
 // baru dan tidak mungkin berbeda dengan yang tergambar.
 
 import { SIMBOL_FASKES, SIMBOL_SEKOLAH, type SimbolTitik } from "./simbol";
-import { jarakLurus, type Titik } from "./rute";
+import { jarakLurus, jarakTempuh, type Jangkauan, type Titik } from "./rute";
 
 export type Fasilitas = {
   id: string;
@@ -15,7 +15,11 @@ export type Fasilitas = {
   lon: number;
 };
 
-export type FasilitasBerjarak = Fasilitas & { jarakLurusM: number };
+export type FasilitasBerjarak = Fasilitas & {
+  jarakLurusM: number;
+  jarakTempuhM: number;
+  durasiDetik: number;
+};
 
 /** Kategori hanya memuat jenis yang benar-benar ada isinya pada kedua berkas. */
 export const KATEGORI = [
@@ -78,24 +82,34 @@ export function muatFasilitas(): Promise<Fasilitas[]> {
 }
 
 /**
- * Saring menurut kategori dan radius garis lurus, lalu urutkan dari yang
- * terdekat. Jaraknya sengaja garis lurus, bukan jarak jalan: menghitung rute
- * untuk ratusan titik sekaligus terlalu berat, dan labelnya dibedakan di UI.
+ * Saring menurut kategori lalu ukur jarak tempuh lewat jaringan jalan.
+ *
+ * Jarak garis lurus hanya dipakai sebagai saringan awal: jarak jaringan tidak
+ * pernah lebih pendek daripada garis lurus, jadi fasilitas yang garis lurusnya
+ * sudah melebihi batas pasti tidak terjangkau dan tidak perlu diukur. Sisanya
+ * diukur satu per satu terhadap hasil Dijkstra yang sudah ada, tanpa
+ * permintaan tambahan ke mana pun.
  */
 export function cariTerdekat(
-  pusat: Titik,
+  jk: Jangkauan,
   semua: Fasilitas[],
-  kategori: string,
-  radiusM: number
+  kategori: string
 ): FasilitasBerjarak[] {
   const hasil: FasilitasBerjarak[] = [];
   for (const f of semua) {
     if (kategori !== "semua" && f.jenis !== kategori) continue;
-    const jarak = jarakLurus(pusat, f);
-    if (jarak > radiusM) continue;
-    hasil.push({ ...f, jarakLurusM: jarak });
+    const lurus = jarakLurus(jk.asal, f);
+    if (lurus > jk.batasM) continue;
+    const tempuh = jarakTempuh(jk, f);
+    if (!tempuh) continue; // di luar batas jalan, atau tidak terhubung
+    hasil.push({
+      ...f,
+      jarakLurusM: lurus,
+      jarakTempuhM: tempuh.jarakM,
+      durasiDetik: tempuh.durasiDetik,
+    });
   }
-  return hasil.sort((a, b) => a.jarakLurusM - b.jarakLurusM);
+  return hasil.sort((a, b) => a.jarakTempuhM - b.jarakTempuhM);
 }
 
 /**
